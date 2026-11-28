@@ -2,7 +2,7 @@
 #include "ffi-type.h"
 #include "js-callback.h"
 #include "js-helpers.h"
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <cutils.h>
 #include <string.h>
 #include <ffi.h>
@@ -1018,9 +1018,9 @@ js_cfunction_constructor(JSContext* ctx, JSValueConst this_val, int argc, JSValu
 
 int
 js_cfunction_init(JSContext* ctx, JSModuleDef* m, JSValueConst defaults) {
-  JS_NewClassID(&js_cfunction_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_cfunction_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_cfunction_class_id, &js_cfunction_class);
-  JS_NewClassID(&js_variable_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_variable_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_variable_class_id, &js_variable_class);
 
   /* class prototype: Function.prototype's call, apply and bind, plus close(). */

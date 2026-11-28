@@ -1,7 +1,7 @@
 #ifndef QJSFFI_COMPILER_H
 #define QJSFFI_COMPILER_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 /* cc: compiles C in memory with TinyCC and binds it (bun:ffi's cc()).
  *

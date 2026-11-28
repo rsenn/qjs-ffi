@@ -2,7 +2,7 @@
 #define QJSFFI_FFI_TYPE_H
 
 #include <ffi.h>
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 #define FFI_MAX_ARGS 32
 

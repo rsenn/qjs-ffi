@@ -1,7 +1,7 @@
 #ifndef QJSFFI_C_STRING_H
 #define QJSFFI_C_STRING_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 /* CString: the C string at a pointer, as a JS string (bun:ffi's).
  *

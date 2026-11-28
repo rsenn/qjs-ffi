@@ -465,7 +465,7 @@ js_callback_define_dispose(JSContext* ctx, JSValueConst proto) {
 
 int
 js_callback_init(JSContext* ctx, JSModuleDef* m, JSValueConst defaults) {
-  JS_NewClassID(&js_callback_class_id);
+  JS_NewClassID(JS_GetRuntime(ctx), &js_callback_class_id);
   JS_NewClass(JS_GetRuntime(ctx), js_callback_class_id, &js_callback_class);
 
   js_callback_proto = JS_NewObject(ctx);
@@ -474,7 +474,7 @@ js_callback_init(JSContext* ctx, JSModuleDef* m, JSValueConst defaults) {
   js_callback_define_dispose(ctx, js_callback_proto);
 
   if(!js_callback_registry_class_id) {
-    JS_NewClassID(&js_callback_registry_class_id);
+    JS_NewClassID(JS_GetRuntime(ctx), &js_callback_registry_class_id);
     JS_NewClass(JS_GetRuntime(ctx), js_callback_registry_class_id, &js_callback_registry_class);
   }
 

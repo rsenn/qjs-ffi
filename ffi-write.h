@@ -1,7 +1,7 @@
 #ifndef QJSFFI_FFI_WRITE_H
 #define QJSFFI_FFI_WRITE_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 /* write: direct memory writes, no DataView or ArrayBuffer; the mirror of
  * `read`.

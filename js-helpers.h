@@ -1,7 +1,7 @@
 #ifndef QJSFFI_JS_HELPERS_H
 #define QJSFFI_JS_HELPERS_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <stddef.h>
 
 #ifndef MIN

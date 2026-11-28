@@ -1,7 +1,7 @@
 #ifndef QJSFFI_FFI_READ_H
 #define QJSFFI_FFI_READ_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 /* read: direct memory reads, no DataView or ArrayBuffer (bun:ffi's read).
  *

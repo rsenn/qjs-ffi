@@ -1,7 +1,7 @@
 #ifndef QJSFFI_C_FUNCTION_H
 #define QJSFFI_C_FUNCTION_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 /* CFunction: a native function pointer as a plain JS function, as in
  * bun:ffi.

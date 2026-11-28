@@ -1,7 +1,7 @@
 #ifndef QJSFFI_JS_CALLBACK_H
 #define QJSFFI_JS_CALLBACK_H
 
-#include <quickjs.h>
+#include <quickjs-compat.h>
 #include <list.h>
 #include <ffi.h>
 #include "ffi-type.h"

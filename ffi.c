@@ -40,7 +40,7 @@
 #include <string.h>
 
 #include <cutils.h>
-#include <quickjs.h>
+#include <quickjs-compat.h>
 
 #include "c-string.h"
 #include "compiler.h"
