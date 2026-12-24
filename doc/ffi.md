@@ -267,8 +267,8 @@ script does):
 
 Different on purpose or for now:
 
-*   `dlopen()` takes a path string only; a `URL` or `BunFile` is converted to
-    its string and not found.
+*   `dlopen()` takes a path string or a `file:` `URL`; a `BunFile` is
+    converted to its string and not found.
 *   [`viewSource()`](#viewsource) returns C declarations; bun returns the C code
     of the wrappers it generates, and there is none here.
 *   An open [`threadsafe` callback](js-callback.md#threadsafe-callbacks) keeps

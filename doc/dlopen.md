@@ -172,7 +172,9 @@ const handle = dlopen('libz.so.1', RTLD_NOW | RTLD_GLOBAL);
 
 Returns the library handle as a pointer (a `number` or a `bigint`), or `null`
 if it cannot be opened; `dlerror()` then tells why. `path` may be `null` for
-the main program.
+the main program. In both forms of `dlopen()` it may also be a `file:` `URL`,
+such as `new URL('./libfoo.so', import.meta.url)`; another scheme is a
+`TypeError`.
 
 ### `dlsym(handle, name)`
 

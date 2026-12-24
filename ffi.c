@@ -69,6 +69,53 @@ js_errno(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) {
 
 static JSValue js_dlopen_symbols(JSContext*, JSValueConst path_val, JSValueConst symbol_specs, JSValueConst types);
 
+/* the library path dlopen() was given, a `file:` URL turned into its path:
+ * `new URL("file:///lib/a%20b.so")` -> "/lib/a b.so".
+ *
+ * returns a new value; a TypeError for a URL of another scheme */
+static JSValue
+js_library_path(JSContext* ctx, JSValueConst value) {
+  if(!JS_IsObject(value))
+    return JS_DupValue(ctx, value);
+
+  JSValue href = JS_GetPropertyStr(ctx, value, "href");
+
+  if(!JS_IsString(href)) {
+    JS_FreeValue(ctx, href);
+    return JS_DupValue(ctx, value);
+  }
+
+  const char* url = JS_ToCString(ctx, href);
+  JSValue ret = JS_EXCEPTION;
+
+  JS_FreeValue(ctx, href);
+
+  if(!url)
+    return JS_EXCEPTION;
+
+  if(strncmp(url, "file:///", 8)) {
+    JS_ThrowTypeError(ctx, "dlopen: not a file: URL: %s", url);
+  } else {
+    const char* path = url + 7;
+#ifdef _WIN32
+    if(path[1] && path[2] == ':')
+      path++; /* "/C:/x.dll" -> "C:/x.dll" */
+#endif
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue decode = JS_GetPropertyStr(ctx, global, "decodeURIComponent");
+    JSValue arg = JS_NewString(ctx, path);
+
+    ret = JS_Call(ctx, decode, JS_UNDEFINED, 1, &arg);
+
+    JS_FreeValue(ctx, arg);
+    JS_FreeValue(ctx, decode);
+    JS_FreeValue(ctx, global);
+  }
+
+  JS_FreeCString(ctx, url);
+  return ret;
+}
+
 /* dlopen(path, flags) opens a library; dlopen(path, symbolSpecs) is
  * bun's form, picked when argument 2 is an object.
  *
@@ -83,16 +130,35 @@ js_dlopen(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[]) 
   const char* s;
   uint32_t n;
 
-  if(argc > 1 && JS_IsObject(argv[1]))
-    return js_dlopen_symbols(ctx, argv[0], argv[1], argc > 2 ? argv[2] : JS_UNDEFINED);
+  if(argc > 1 && JS_IsObject(argv[1])) {
+    JSValue path = js_library_path(ctx, argv[0]);
 
-  if(JS_IsNull(argv[0]))
-    s = NULL;
-  else if(!(s = JS_ToCString(ctx, argv[0])))
-    return JS_EXCEPTION;
+    if(JS_IsException(path))
+      return JS_EXCEPTION;
+
+    JSValue ret = js_dlopen_symbols(ctx, path, argv[1], argc > 2 ? argv[2] : JS_UNDEFINED);
+
+    JS_FreeValue(ctx, path);
+    return ret;
+  }
 
   if(JS_ToUint32(ctx, &n, argv[1]))
     return JS_EXCEPTION;
+
+  if(JS_IsNull(argv[0])) {
+    s = NULL;
+  } else {
+    JSValue path = js_library_path(ctx, argv[0]);
+
+    if(JS_IsException(path))
+      return JS_EXCEPTION;
+
+    s = JS_ToCString(ctx, path);
+    JS_FreeValue(ctx, path);
+
+    if(!s)
+      return JS_EXCEPTION;
+  }
 
   void* res = dlopen(s, n);
 

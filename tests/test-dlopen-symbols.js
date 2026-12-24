@@ -1,3 +1,4 @@
+import * as os from 'os';
 import { tests, eq, assert } from './tinytest.js';
 import { dlopen, dlsym, linkSymbols, read, RTLD_DEFAULT } from 'ffi';
 
@@ -15,6 +16,19 @@ await tests({
     const h = dlopen(null, 2);
     assert(h !== null, 'legacy dlopen should return a handle');
     assert(typeof h === 'number' || typeof h === 'bigint', 'handle should be a number or bigint address');
+  },
+
+  'a file: URL names the library, percent escapes decoded'() {
+    const url = { href: 'file:///nonexistent/a%20b.so' };
+    const err = assertThrows(() => dlopen(url, { abs: { args: ['i32'], returns: 'i32' } }));
+
+    assert(err.message.includes('/nonexistent/a b.so'), err.message);
+    eq(null, dlopen(url, 2));
+    assertThrows(() => dlopen({ href: 'https://example.com/x.so' }, 2), 'https URL');
+
+    const libc = '/lib/x86_64-linux-gnu/libc.so.6';
+
+    if(typeof URL === 'function' && os.stat(libc)[1] === 0) eq(5, dlopen(new URL('file://' + libc), { abs: { args: ['i32'], returns: 'i32' } }).symbols.abs(-5));
   },
 
   'dlopen(path, symbolSpecs) returns { symbols, close }'() {
