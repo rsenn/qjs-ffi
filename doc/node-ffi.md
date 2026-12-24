@@ -48,6 +48,9 @@ lib.close();
 ## What is not there
 
 *   `getCurrentEventLoop()` and the permission flags.
+*   The `types` constants (`types.INT_32` is `"int32"`): write the name.
+*   `lib.functions` and `lib.symbols`, the functions and addresses looked up
+    so far.
 *   A callback is not checked: it may throw, return a promise, or close its own
     library, which Node calls undefined behavior. It has to run on the thread
     that made it, as for [`JSCallback`](js-callback.md).
