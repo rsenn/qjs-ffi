@@ -2,3 +2,8 @@
   ffi.so, not the build.
 
     sh tests/run-all.sh
+
+- tinycc-mingw-cross-libtcc1-fails (cmake/BuildLibTCC.cmake): ENABLE_TCC=ON cannot be cross built with mingw,
+  gas rejects the elf directives in tinycc's lib/atomic.S (atomic.o, "junk at end of line").
+
+    cmake -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DENABLE_TCC=ON

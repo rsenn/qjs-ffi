@@ -61,6 +61,39 @@ macro(build_libtcc TARGET)
     set(_LIBTCC1_FLAGS "XFLAGS-unx=-B${LIBTCC_SOURCE_DIR} -D__ANDROID_MIN_SDK_VERSION__=${LIBTCC_ANDROID_API}")
   endif(ANDROID)
 
+  set(_TCC_CC "${CMAKE_C_COMPILER}")
+  set(_TCC_CROSS_CONFIGURE)
+  set(_TCC_CROSS_MAKE)
+  set(_TCC_HOST_STEP)
+
+  # cross: the helpers make runs (c2str, the target tcc) cannot run here, so
+  # c2str comes from the host cc and libtcc1.a from the cross compiler
+  if(CMAKE_CROSSCOMPILING)
+    if(CMAKE_C_COMPILER_TARGET)
+      string(APPEND _TCC_CC " --target=${CMAKE_C_COMPILER_TARGET}")
+    endif()
+    if(CMAKE_SYSROOT)
+      string(APPEND _TCC_CC " --sysroot=${CMAKE_SYSROOT}")
+    endif()
+
+    set(_TCC_CROSS_CONFIGURE "--cpu=${CMAKE_SYSTEM_PROCESSOR}" "--ar=${CMAKE_AR}")
+    if(WIN32)
+      list(APPEND _TCC_CROSS_CONFIGURE "--targetos=WIN32")
+    elseif(ANDROID)
+      list(APPEND _TCC_CROSS_CONFIGURE "--targetos=Android")
+    endif()
+
+    foreach(_t arm arm64 i386 x86_64 i386-win32 x86_64-win32 arm64-win32 riscv64)
+      list(APPEND _TCC_CROSS_MAKE "${_t}-libtcc1-usegcc=yes")
+    endforeach()
+    set(_LIBTCC1_FLAGS)
+    # tcc's armflush.c calls __arm64_clear_cache undeclared, an error in clang
+    string(APPEND ${TARGET}_C_FLAGS " -Wno-implicit-function-declaration")
+
+    find_program(LIBTCC_HOST_CC NAMES cc gcc clang NO_CMAKE_FIND_ROOT_PATH)
+    set(_TCC_HOST_STEP COMMAND make -C "${${TARGET}_BINARY_DIR}" c2str.exe "CC=${LIBTCC_HOST_CC}")
+  endif()
+
   ExternalProject_Add(
     "${TARGET}"
     SOURCE_DIR "${LIBTCC_SOURCE_DIR}"
@@ -68,10 +101,11 @@ macro(build_libtcc TARGET)
     DOWNLOAD_COMMAND ""
     CONFIGURE_COMMAND
       "${LIBTCC_SOURCE_DIR}/configure" "--prefix=${${TARGET}_INSTALL_DIR}"
-      "--cc=${CMAKE_C_COMPILER}" "--extra-cflags=${${TARGET}_C_FLAGS}"
+      "--cc=${_TCC_CC}" ${_TCC_CROSS_CONFIGURE} "--extra-cflags=${${TARGET}_C_FLAGS}"
       --config-bcheck=no --config-backtrace=no --enable-static
-    BUILD_COMMAND make -C "${${TARGET}_BINARY_DIR}" libtcc.a libtcc1.a ${_LIBTCC1_FLAGS}
-    INSTALL_COMMAND make -C "${${TARGET}_BINARY_DIR}" install
+    BUILD_COMMAND "${CMAKE_COMMAND}" -E true ${_TCC_HOST_STEP}
+    COMMAND make -C "${${TARGET}_BINARY_DIR}" libtcc.a libtcc1.a ${_LIBTCC1_FLAGS} ${_TCC_CROSS_MAKE}
+    INSTALL_COMMAND make -C "${${TARGET}_BINARY_DIR}" install ${_TCC_CROSS_MAKE}
     BUILD_BYPRODUCTS "${${TARGET}_INSTALL_DIR}/lib/libtcc.a"
     USES_TERMINAL_CONFIGURE ON
     USES_TERMINAL_BUILD ON)
