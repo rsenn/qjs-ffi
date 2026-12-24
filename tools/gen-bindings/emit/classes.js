@@ -107,7 +107,7 @@ const __finalizer = new FinalizationRegistry(h => {
   try {
     if(!h.destroyed) {
       h.destroyed = true;
-      if(h.dtor) h.dtor()(toArrayBuffer(BigInt(h.ptr), 0, h.size));
+      if(h.dtor) h.dtor()(toArrayBuffer(h.ptr, 0, h.size));
     }
   } finally {
     __free(h.ptr);
@@ -158,6 +158,12 @@ class __CxxObject extends ArrayBuffer {
   }
 }
 `;
+
+/* the other runtimes have no RTLD_DEFAULT: the bound library's handle
+ * finds libc's calloc() and free() as well */
+function finalizedObject(opts) {
+  return opts.target === "qjs" ? CXX_OBJECT_FINALIZED : CXX_OBJECT_FINALIZED.replace(/dlsym\(RTLD_DEFAULT, "(\w+)"\)/g, '__sym("$1")');
+}
 
 /* Members the generated class defines itself, so a C++ member of the same
  * name is exported with a leading underscore. */
@@ -270,7 +276,7 @@ export function classesCode(ir, classes, opts, cxxFunctions) {
 
   let out = "";
 
-  if(classes.length || cxxFunctions.length) out += CLASS_HELPERS + (opts.finalize && classes.length ? CXX_OBJECT_FINALIZED : CXX_OBJECT);
+  if(classes.length || cxxFunctions.length) out += CLASS_HELPERS + (opts.finalize && classes.length ? finalizedObject(opts) : CXX_OBJECT);
   if(classes.length || plain.length) out += "\n// classes and structs\n";
 
   const { baseOf } = orderClasses(classes);

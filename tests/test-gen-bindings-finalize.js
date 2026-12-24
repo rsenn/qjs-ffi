@@ -25,6 +25,34 @@ function generate(name, ...flags) {
   return import('../.tmp/' + name);
 }
 
+/* drops 50 objects made with new, deletes one; prints [still alive, destroyed] */
+const probe = tmp + 'test-gen-bindings-finalize.probe.mjs';
+const out = std.open(probe, 'w');
+
+out.puts(`const file = globalThis.Deno ? Deno.args[0] : globalThis.process ? process.argv[2] : scriptArgs[1];
+const m = await import(new URL(file, import.meta.url));
+const gc = globalThis.Deno ? globalThis.gc : globalThis.Bun ? () => Bun.gc(true) : globalThis.gc ?? (await import('std')).gc;
+const later = globalThis.setTimeout ?? (await import('os')).setTimeout;
+const alive = m.Animal.alive(), dtors = m.dog_dtors();
+(() => { for(let i = 0; i < 50; i++) new m.Dog(); })();
+new m.Dog().delete();
+for(let i = 0; i < 20; i++) { gc(); await new Promise(r => later(r, 1)); }
+console.log(JSON.stringify([m.Animal.alive() - alive, m.dog_dtors() - dtors]));
+`);
+out.close();
+
+/* a node that has node:ffi (Node 26): the one on PATH, else the newest under nvm */
+const nodes = ['node', ...sh('ls -d $HOME/.nvm/versions/node/v2[6-9]*/bin/node').split('\n').filter(Boolean).reverse()];
+const nodeBin = nodes.find(n => sh(n + " -e \"require('node:ffi')\" --disable-warning=ExperimentalWarning && echo ffi").trim().endsWith('ffi'));
+const have = cmd => sh('command -v ' + cmd).trim() !== '';
+
+/* target -> command line that runs the probe, undefined if not installed */
+const runtimes = {
+  bun: have('bun') ? 'bun' : undefined,
+  deno: have('deno') ? 'deno run -A --v8-flags=--expose-gc' : undefined,
+  node: nodeBin && nodeBin + ' --expose-gc --experimental-ffi --disable-warning=ExperimentalWarning',
+};
+
 const plain = await generate('test-gen-bindings-finalize.plain.js');
 const fin = await generate('test-gen-bindings-finalize.fin.js', '--finalize');
 
@@ -70,6 +98,17 @@ await tests({
     eq(alive + 3, fin.Animal.alive());
 
     return settle().then(() => eq(alive, fin.Animal.alive()));
+  },
+
+  '--finalize destroys dropped objects under bun, deno and node too'() {
+    for(const [target, run] of Object.entries(runtimes)) {
+      if(!run) continue;
+
+      const name = 'test-gen-bindings-finalize.' + target + '.mjs';
+
+      sh(['qjsm', root + 'tools/gen-bindings.js', '--no-cache', '--std=c++17', '--finalize', '--target=' + target, '--library=' + lib, '-o', tmp + name, root + 'tests/cxx/virt.hpp'].join(' '));
+      eq('[0,51]', sh(run + ' ' + probe + ' ./' + name).trim(), target);
+    }
   },
 
   'an object that is still referenced is left alone'() {

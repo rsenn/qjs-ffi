@@ -135,7 +135,6 @@ export function parseArgs(argv) {
     const rt = { bun: "bun:ffi", deno: "Deno.dlopen", node: "node:ffi" }[opts.target];
 
     if(!opts.library) throw new Error("--target=" + opts.target + " needs --library=<path>: " + rt + " has no RTLD_DEFAULT");
-    if(opts.finalize) throw new Error("--finalize needs calloc() and free() from libc, which " + rt + " cannot look up");
     if(opts.classTypes) throw new Error("--class-types needs a constructor as a type, which " + rt + " does not take");
   }
   opts.handleMap = new Map();

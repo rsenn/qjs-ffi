@@ -112,11 +112,10 @@ console.log(JSON.stringify([r instanceof m.vec3, r.x, r.y, r.z, m.vec3_dot(v(1, 
     assert(/export const pt_swap = /.test(js), 'pt_swap is missing');
   },
 
-  '--target=deno needs --library and refuses --finalize and --class-types'() {
+  '--target=deno needs --library and refuses --class-types'() {
     const run = (...a) => sh(['qjsm', root + 'tools/gen-bindings.js', '--no-cache', '--target=deno', ...a, root + 'tests/cxx/vars.h'].join(' '));
 
     assert(/needs --library/.test(run()), 'no --library message');
-    assert(/--finalize/.test(run('--library=x.so', '--finalize')), 'no --finalize message');
     assert(/--class-types/.test(run('--library=x.so', '--class-types')), 'no --class-types message');
     assert(/--target must be/.test(run('--target=nope')), 'no target message');
   },

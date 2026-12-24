@@ -1085,8 +1085,9 @@ The functions, enums, constants, `--structs` classes, extern variables and
 C++ classes of the default output are the same code; what differs:
 
 *   it needs `--library`: bun:ffi has no `RTLD_DEFAULT`, so a symbol's address
-    is the `.ptr` of a one-symbol `dlopen()`. `--finalize` and `--class-types`
-    are refused (they need `calloc`/`free` lookup and a constructor as a type).
+    is the `.ptr` of a one-symbol `dlopen()`; `--finalize` looks up libc's
+    `calloc` and `free` through the library the same way. `--class-types` is
+    refused (it needs a constructor as a type).
 *   every typed pointer (`"struct pt *"`) is `"pointer"`; a function returning a
     pointer to a generated class gives an instance of that class (`Class.at()`),
     and an instance is passed back as a pointer argument as it is.
@@ -1111,8 +1112,8 @@ deno run --allow-ffi --allow-read run-it.mjs
 It is the bun output on top of a small prelude at the top of the module that
 supplies `CFunction`, `toArrayBuffer`, `ptr` and `CString` through
 `Deno.UnsafeFnPointer` and `Deno.UnsafePointerView`. The same rules as
-[Bun](#bun) apply (`--library` needed, `--finalize` and `--class-types`
-refused, typed pointers are `"pointer"` and come back as Numbers), except:
+[Bun](#bun) apply (`--library` needed, `--class-types` refused, typed
+pointers are `"pointer"` and come back as Numbers), except:
 
 *   a symbol's address is the value of a `{ type: "pointer" }` static of a
     one-symbol `Deno.dlopen()`, one per function, so loading a module costs
@@ -1137,8 +1138,8 @@ node run-it.mjs
 
 Again the bun output on top of a prelude (`CFunction`, `toArrayBuffer`, `ptr`,
 `CString`, here over `DynamicLibrary.getFunction()`), with the rules of
-[Bun](#bun) (`--library` needed, `--finalize` and `--class-types` refused,
-typed pointers are `"pointer"` and come back as Numbers) and these differences:
+[Bun](#bun) (`--library` needed, `--class-types` refused, typed pointers are
+`"pointer"` and come back as Numbers) and these differences:
 
 *   `node:ffi` calls only a function it looked up by name, so the module
     remembers the address of every symbol it resolves with its name. A virtual

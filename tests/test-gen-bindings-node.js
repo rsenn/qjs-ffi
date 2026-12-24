@@ -98,11 +98,10 @@ console.log(JSON.stringify({ i8: s.i8, u8: s.u8, i16: s.i16, u16: s.u16, i32: s.
     assert(/log_it: a variadic function is not supported by node:ffi/.test(js), 'no skip note for log_it');
   },
 
-  '--target=node needs --library and refuses --finalize and --class-types'() {
+  '--target=node needs --library and refuses --class-types'() {
     const run = (...a) => sh(['qjsm', root + 'tools/gen-bindings.js', '--no-cache', '--target=node', ...a, root + 'tests/cxx/vars.h'].join(' '));
 
     assert(/needs --library/.test(run()), 'no --library message');
-    assert(/--finalize/.test(run('--library=x.so', '--finalize')), 'no --finalize message');
     assert(/--class-types/.test(run('--library=x.so', '--class-types')), 'no --class-types message');
     assert(/--target must be/.test(run('--target=nope')), 'no target message');
   },

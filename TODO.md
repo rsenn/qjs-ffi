@@ -52,8 +52,6 @@ tests; this file lists only open work, most likely to matter first.
 `--target=bun|deno|node` work (`tests/test-gen-bindings-{bun,deno,node}.js`);
 by-value structs and variadics are skipped, as noted in `doc/gen-bindings.md`.
 
-1. [ ] `--target=deno` refuses `--finalize`: it needs libc `calloc`/`free`, which
-   could be added to the one `dlopen()`.
 2. [ ] What the Node layer lacks of `read`/`write`/`toArrayBuffer` (`lib/node/ffi.js`,
    `doc/node-ffi.md`) is still to be listed.
 4. [ ] The scripts under `tools/gen-bindings/` still import the native `json`
