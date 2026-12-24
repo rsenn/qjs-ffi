@@ -212,10 +212,18 @@ await tests({
   '.threadsafe is the option as a boolean, false by default'() {
     const cb = (options = {}) => new JSCallback(() => 0, { args: [], returns: 'i32', ...options });
 
-    eq(false, cb().threadsafe);
-    eq(true, cb({ threadsafe: true }).threadsafe);
-    eq(true, cb({ threadsafe: 1 }).threadsafe);
-    eq(false, cb({ threadsafe: 0 }).threadsafe);
+    const read = options => {
+      const c = cb(options),
+        value = c.threadsafe;
+
+      c.close(); /* an open threadsafe callback keeps the loop alive */
+      return value;
+    };
+
+    eq(false, read());
+    eq(true, read({ threadsafe: true }));
+    eq(true, read({ threadsafe: 1 }));
+    eq(false, read({ threadsafe: 0 }));
   },
 
   'a bigint return converts for any integer kind'() {

@@ -25,6 +25,11 @@ cc_error_func(void* opaque, const char* msg) {
     e->len = MIN((size_t)n + e->len, sizeof(e->text) - 1);
 }
 
+static void
+cc_delete(void* state) {
+  tcc_delete(state);
+}
+
 static void*
 cc_resolve(void* handle, const char* name) {
   return tcc_get_symbol(handle, name);
@@ -219,21 +224,23 @@ js_compiler_cc(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst arg
     goto fail;
   }
 
-  /* no close(), as in bun: the TCCState, so the compiled code, lives on */
+  /* the TCCState, so the compiled code, lives until close() */
   JSValue class_types = JS_GetPropertyStr(ctx, options, "types");
-  JSValue fns = js_build_symbols(ctx, s, symbols, FALSE, "cc", cc_resolve, class_types);
+  JSValue closables = JS_NewArray(ctx);
+  JSValue fns = js_build_symbols(ctx, s, symbols, FALSE, "cc", cc_resolve, class_types, closables);
 
   JS_FreeValue(ctx, class_types);
-
   JS_FreeValue(ctx, symbols);
 
   if(JS_IsException(fns)) {
+    JS_FreeValue(ctx, closables);
     tcc_delete(s);
     return fns;
   }
 
-  JSValue ret = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx, ret, "symbols", fns);
+  JSValue ret = js_library_new(ctx, fns, closables, cc_delete, s);
+
+  JS_FreeValue(ctx, closables);
   return ret;
 
 fail:

@@ -36,11 +36,24 @@ if(typeof ffi.cc != 'function') {
       eq(42, cc({ source, symbols: { hello: { args: [], returns: 'int' } } }).symbols.hello());
     },
 
-    'cc returns only { symbols }'() {
+    'cc returns { symbols, close }'() {
       const source = bytesOf('int hello(void) { return 42; }');
       const r = cc({ source, symbols: { hello: { args: [], returns: 'i32' } } });
-      eq('symbols', Object.keys(r).join());
+      eq('close', Object.keys(r).join());
       eq(42, r.symbols.hello());
+    },
+
+    'close() makes the functions and variables throw'() {
+      const source = bytesOf('int n = 5; int one(void) { return n; }');
+      const lib = cc({ source, symbols: { one: { returns: 'i32' }, n: { type: 'i32' } } });
+      const { one } = lib.symbols;
+
+      eq(5, one());
+      lib.close();
+      lib.close();
+      assert(assertThrows(() => one()) instanceof TypeError);
+      assert(assertThrows(() => lib.symbols.n) instanceof TypeError);
+      assert(assertThrows(() => (lib.symbols.n = 1)) instanceof TypeError);
     },
 
     'cc accepts source text in a view (ArrayBuffer, TypedArray, DataView)'() {

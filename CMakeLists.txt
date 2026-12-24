@@ -72,6 +72,9 @@ if(ENABLE_TCC)
   include_directories("${libtcc-shared_INCLUDE_DIR}")
 endif(ENABLE_TCC)
 
+# pthread, for threadsafe JSCallbacks
+find_package(Threads)
+
 find_library(LIBDL dl)
 
 if(LIBDL)
@@ -150,6 +153,10 @@ endif(LIBFFI_BUILD)
 set(ffi_LIBRARIES_shared ${_ffi_pkg_libs} ${LIBFFI_LIBRARY})
 set(ffi_LIBRARIES_static ${_ffi_pkg_libs} ${LIBFFI_LIBRARY})
 
+if(CMAKE_THREAD_LIBS_INIT)
+  list(APPEND ffi_LIBRARIES_shared ${CMAKE_THREAD_LIBS_INIT})
+endif(CMAKE_THREAD_LIBS_INIT)
+
 if(LIBFFI_BUILD AND BUILD_STATIC)
   build_libffi(libffi-static)
   set(ffi_LIBRARIES_static ${_ffi_pkg_libs} ${libffi-static_LIBRARY})
@@ -163,6 +170,10 @@ if(ENABLE_TCC)
     list(APPEND ffi_LIBRARIES_static ${libtcc-static_LIBRARY} m)
   endif(BUILD_STATIC)
 endif(ENABLE_TCC)
+
+if(CMAKE_THREAD_LIBS_INIT)
+  list(APPEND ffi_LIBRARIES_static ${CMAKE_THREAD_LIBS_INIT})
+endif(CMAKE_THREAD_LIBS_INIT)
 
 if(LIBDL)
   list(APPEND ffi_LIBRARIES_static ${LIBDL})

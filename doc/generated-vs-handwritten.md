@@ -117,10 +117,9 @@ obsolete a hand-written one.
     classes are plain `ArrayBuffer` copies of the layout: there is no
     getter on a nested pointer that returns a live object of the right class.
 4.  **Callbacks run through `JSCallback`.** It works for synchronous callbacks
-    (`sqlite3_exec`, GLFW's setters), but its `threadsafe` option is accepted and
-    ignored (`TODO.md` §1 of this project): a callback invoked from another
-    thread (PortAudio, libwebsockets service threads, libuv-style pools)
-    cannot be made safe. The hand-written modules post to the QuickJS loop.
+    (`sqlite3_exec`, GLFW's setters). A callback invoked from another thread
+    needs `threadsafe: true`, which queues the call: C gets `0` back, so one
+    that needs the result (PortAudio's) still wants a hand-written module.
     The generated module also does not keep the callback alive: the caller must.
 5.  **All symbols are resolved at import.** A header declares more than the
     library on the machine defines (compile-time options, other platforms,
@@ -146,7 +145,7 @@ obsolete a hand-written one.
 9.  **Header and library must agree, and the bindings must be regenerated** per
     library version; there is no stable JS API of the module itself, it changes
     with the C header (`lib/bindings/*.js` in this project are already out of date,
-    `TODO.md` §2.4).
+    `TODO.md` §1.4).
 10. **Size and noise.** One module exposes the whole header: 790 exports for sqlite,
     a 1.1 MB file for libwebsockets, 354 KB for Dear ImGui. Most of it is never used.
 
@@ -206,7 +205,7 @@ wrap no external library and are out of scope.
 | **portmidi** | 9 functions + 33 constants | 21 functions, loads with the right soname (`libportmidi.so.0`), 2 callbacks, **gen** | **A**. Polling API; no foreign-thread callback is needed |
 | **libsndfile** | one function (a file/handle class) + 78 constants | 40 functions, loads, **gen**. `SF_INFO` is a struct filled in by `sf_open`; `sf_command` is variadic | **B**. Reading into `Float32Array`s and the `SF_INFO` handling are what the wrapper does. Variadic functions are bound (`test-gen-bindings-variadic.js`) but each call must list the types |
 | **aubio** | `AubioOnset` (18 members), `AubioNotes`, `AubioPitch`: only the detectors used | 295 functions with `--follow-includes` (the umbrella header `aubio.h` has none itself and yields "no bindable functions found" without it) | **B**. The generated module has far more than the three classes, and little of the object-style `new_aubio_onset`/`del_aubio_onset` lifetime is automatic |
-| **PortAudio** | 10 functions + 39 constants (a wrapper around the stream callback) | 36 functions, loads, **gen** | **C** for streaming: `Pa_OpenStream` takes a callback that runs on the real-time audio thread. Calling QuickJS from there is unsafe and `JSCallback` `threadsafe` is not implemented. Blocking read/write streams (`Pa_ReadStream`/`Pa_WriteStream`) would work |
+| **PortAudio** | 10 functions + 39 constants (a wrapper around the stream callback) | 36 functions, loads, **gen** | **C** for streaming: `Pa_OpenStream` takes a callback that runs on the real-time audio thread. Calling QuickJS from there is unsafe, and a `threadsafe` `JSCallback` only queues the call (C gets `0` back), which a stream callback cannot use. Blocking read/write streams (`Pa_ReadStream`/`Pa_WriteStream`) would work |
 | **STK** | 61 functions, 11 classes (own synthesis voices such as `Tr909BassDrum`, `RtWvOut`) | `--c++`: 37 functions, 6 classes from three headers in 20.9 s, 11 skipped (`std::string`, operators). STK is mostly header-only, so most of its classes have no exported symbol | **C**. Header-only C++ code cannot be called by symbol, and the hand-written voices are not STK classes |
 | **labsound**, **sndobj** | 18 classes (labsound), 11 functions (sndobj) | not generated (no installed library or headers on this machine) | not assessed |
 | **qjs-rgfw** | a single-header library (`RGFW.h`) compiled into the module | not generated (header not installed) | **C** by construction: a single-header library has no shared library and its functions are `static`/inline |

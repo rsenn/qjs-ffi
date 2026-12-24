@@ -197,8 +197,20 @@ create and receive JavaScript values directly, do not exist here.
 
 ## Lifetime
 
-The compiled code is never freed -- like Bun, `cc()` has no `close()`. The
-returned functions stay valid for as long as the process runs, and compiling
+`cc()` returns `{ symbols, close() }`, as in Bun. `close()` (or `using`) frees
+the compiled code; the functions and variables of `symbols` then throw a
+`TypeError`.
+
+```js
+const lib = cc({ source, symbols });
+
+lib.symbols.hello();
+lib.close();
+```
+
+Without `close()` the code stays for as long as the process runs. A pointer or
+`ArrayBuffer` taken from the code dangles after `close()`, and `close()` must
+not be called while the code is running (from a callback it called). Compiling
 the same code twice produces two independent copies.
 
 ## Differences from Bun

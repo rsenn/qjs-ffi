@@ -53,6 +53,7 @@
 #include "ffi-write.h"
 #include "ffi-type.h"
 #include "js-callback.h"
+#include "view-source.h"
 
 /* debug(): a stub that returns null. */
 static JSValue
@@ -174,7 +175,8 @@ js_dlopen_symbols_close(JSContext* ctx, JSValueConst this_val, int argc, JSValue
  * c-function.h. */
 JSValue
 js_build_symbols(JSContext* ctx, void* handle, JSValueConst symbol_specs, int linked,
-                 const char* who, js_symbol_resolver* resolve, JSValueConst types) {
+                 const char* who, js_symbol_resolver* resolve, JSValueConst types,
+                 JSValueConst closables) {
   JSPropertyEnum* tab = NULL;
   uint32_t i, len = 0;
 
@@ -236,7 +238,7 @@ js_build_symbols(JSContext* ctx, void* handle, JSValueConst symbol_specs, int li
     }
 
     if(data) {
-      int rc = js_variable_define(ctx, symbols, tab[i].atom, fp, spec, who, name, types);
+      int rc = js_variable_define(ctx, symbols, tab[i].atom, fp, spec, who, name, types, closables);
 
       JS_FreeCString(ctx, name);
       JS_FreeValue(ctx, spec);
@@ -259,6 +261,11 @@ js_build_symbols(JSContext* ctx, void* handle, JSValueConst symbol_specs, int li
     /* the function is named after its symbol, as in bun */
     JS_DefinePropertyValueStr(ctx, fn, "name", JS_AtomToString(ctx, tab[i].atom),
                               JS_PROP_CONFIGURABLE);
+
+    int64_t n = 0;
+
+    if(JS_IsObject(closables) && !js_try_get_length(ctx, closables, &n))
+      JS_DefinePropertyValueUint32(ctx, closables, n, JS_DupValue(ctx, fn), JS_PROP_C_W_E);
 
     /* takes `fn`, not the atom: the atom is freed here */
     JS_DefinePropertyValue(ctx, symbols, tab[i].atom, fn, JS_PROP_C_W_E);
@@ -334,7 +341,7 @@ js_dlopen_symbols(JSContext* ctx, JSValueConst path_val, JSValueConst symbol_spe
     return JS_Throw(ctx, error);
   }
 
-  JSValue symbols = js_build_symbols(ctx, handle, symbol_specs, FALSE, "dlopen", NULL, types);
+  JSValue symbols = js_build_symbols(ctx, handle, symbol_specs, FALSE, "dlopen", NULL, types, JS_UNDEFINED);
 
   if(JS_IsException(symbols)) {
     dlclose(handle);
@@ -356,7 +363,7 @@ js_dlopen_symbols(JSContext* ctx, JSValueConst path_val, JSValueConst symbol_spe
 
 #ifdef RTLD_DEFAULT
 /* linkSymbols(symbolSpecs): like dlopen(path, symbolSpecs), without a
- * library; returns { symbols }.
+ * library; returns { symbols, close() }. close() makes the functions throw.
  *
  * ```js
  * linkSymbols({
@@ -372,13 +379,12 @@ js_linksymbols(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst arg
   if(argc < 1 || !JS_IsObject(argv[0]))
     return JS_ThrowTypeError(ctx, "linkSymbols: argument 1 must be an object");
 
-  JSValue symbols = js_build_symbols(ctx, RTLD_DEFAULT, argv[0], TRUE, "linkSymbols", NULL, argc > 1 ? argv[1] : JS_UNDEFINED);
+  JSValue closables = JS_NewArray(ctx);
+  JSValue symbols = js_build_symbols(ctx, RTLD_DEFAULT, argv[0], TRUE, "linkSymbols", NULL,
+                                     argc > 1 ? argv[1] : JS_UNDEFINED, closables);
+  JSValue result = JS_IsException(symbols) ? symbols : js_library_new(ctx, symbols, closables, NULL, NULL);
 
-  if(JS_IsException(symbols))
-    return symbols;
-
-  JSValue result = JS_NewObject(ctx);
-  JS_SetPropertyStr(ctx, result, "symbols", symbols);
+  JS_FreeValue(ctx, closables);
   return result;
 }
 #endif
@@ -688,6 +694,7 @@ static const JSCFunctionListEntry js_funcs[] = {
 #endif
     JS_CFUNC_DEF("toBuffer", 1, js_toarraybuffer),
     JS_CFUNC_DEF("errno", 0, js_errno),
+    JS_CFUNC_DEF("viewSource", 2, js_viewsource),
     JS_CFUNC_DEF("JSContext", 0, js_context),
 #ifdef CONFIG_TCC
     JS_CFUNC_DEF("cc", 1, js_compiler_cc),
@@ -721,6 +728,8 @@ static const JSCFunctionListEntry js_funcs[] = {
 #endif
 #ifdef _WIN32
     JS_PROP_STRING_DEF("suffix", "dll", JS_PROP_CONFIGURABLE),
+#elif defined(__APPLE__)
+    JS_PROP_STRING_DEF("suffix", "dylib", JS_PROP_CONFIGURABLE),
 #else
     JS_PROP_STRING_DEF("suffix", "so", JS_PROP_CONFIGURABLE),
 #endif

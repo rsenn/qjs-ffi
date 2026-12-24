@@ -40,7 +40,21 @@ typedef void* js_symbol_resolver(void* handle, const char* name);
 /* builds the `symbols` object that dlopen(), linkSymbols() and cc()
  * return, from the table the caller passed. */
 JSValue js_build_symbols(JSContext*, void* handle, JSValueConst symbol_specs,
-	int linked, const char* who, js_symbol_resolver* resolve, JSValueConst types);
+	int linked, const char* who, js_symbol_resolver* resolve, JSValueConst types,
+	JSValueConst closables);
+
+/* frees what a library's code lives in, at its close() */
+typedef void js_library_free(void* state);
+
+/* the { symbols, close() } object of cc() and linkSymbols(); takes `symbols`.
+ *
+ * close() makes the functions and variables throw a TypeError, then calls
+ * free_state(state), if not NULL. idempotent.
+ *
+ *   JSValueConst  closables  the array js_build_symbols() filled
+ */
+JSValue js_library_new(JSContext*, JSValue symbols, JSValueConst closables,
+	js_library_free* free_state, void* state);
 
 /* tells a variable spec from a function spec.
  *
@@ -67,7 +81,8 @@ int js_constant_define(JSContext*, JSValueConst obj, JSAtom prop, JSValueConst s
 
 /* defines the property for one variable on the symbols object.
  * returns  0, or -1 with an exception pending */
-int js_variable_define(JSContext*, JSValueConst obj, JSAtom prop, void* addr, JSValueConst spec, const char* who, const char* name, JSValueConst types);
+int js_variable_define(JSContext*, JSValueConst obj, JSAtom prop, void* addr, JSValueConst spec, const char* who, const char* name, JSValueConst types,
+	JSValueConst closables);
 
 /* sets up the CFunction class and exports it. */
 int js_cfunction_init(JSContext*, JSModuleDef*, JSValueConst defaults);

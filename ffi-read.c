@@ -62,17 +62,25 @@ js_ffiread(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[],
   return JS_UNDEFINED;
 }
 
+/* JS_CFUNC_MAGIC_DEF, but enumerable: Object.keys(read) lists the
+ * readers, as in bun */
+#define READ_DEF(prop_name, id) \
+  { \
+    .name = prop_name, .prop_flags = JS_PROP_C_W_E, .def_type = JS_DEF_CFUNC, .magic = id, \
+    .u = {.func = {2, JS_CFUNC_generic_magic, {.generic_magic = js_ffiread}}} \
+  }
+
 const JSCFunctionListEntry js_ffiread_funcs[FFI_READ_COUNT] = {
-    JS_CFUNC_MAGIC_DEF("ptr", 2, js_ffiread, READ_PTR),
-    JS_CFUNC_MAGIC_DEF("intptr", 2, js_ffiread, READ_INTPTR),
-    JS_CFUNC_MAGIC_DEF("i8", 2, js_ffiread, READ_I8),
-    JS_CFUNC_MAGIC_DEF("i16", 2, js_ffiread, READ_I16),
-    JS_CFUNC_MAGIC_DEF("i32", 2, js_ffiread, READ_I32),
-    JS_CFUNC_MAGIC_DEF("i64", 2, js_ffiread, READ_I64),
-    JS_CFUNC_MAGIC_DEF("u8", 2, js_ffiread, READ_U8),
-    JS_CFUNC_MAGIC_DEF("u16", 2, js_ffiread, READ_U16),
-    JS_CFUNC_MAGIC_DEF("u32", 2, js_ffiread, READ_U32),
-    JS_CFUNC_MAGIC_DEF("u64", 2, js_ffiread, READ_U64),
-    JS_CFUNC_MAGIC_DEF("f32", 2, js_ffiread, READ_F32),
-    JS_CFUNC_MAGIC_DEF("f64", 2, js_ffiread, READ_F64),
+    READ_DEF("ptr", READ_PTR),
+    READ_DEF("intptr", READ_INTPTR),
+    READ_DEF("i8", READ_I8),
+    READ_DEF("i16", READ_I16),
+    READ_DEF("i32", READ_I32),
+    READ_DEF("i64", READ_I64),
+    READ_DEF("u8", READ_U8),
+    READ_DEF("u16", READ_U16),
+    READ_DEF("u32", READ_U32),
+    READ_DEF("u64", READ_U64),
+    READ_DEF("f32", READ_F32),
+    READ_DEF("f64", READ_F64),
 };

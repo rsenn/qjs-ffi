@@ -5,6 +5,7 @@
 #include <list.h>
 #include <ffi.h>
 #include "ffi-type.h"
+#include "js-callback-thread.h"
 
 /* JSCallback: a native function pointer that calls a JS function
  * (bun:ffi's JSCallback).
@@ -18,21 +19,34 @@
  *   function  fn       receives the native arguments, converted
  *   type[]    args     argument types, default none
  *   type      returns  default "void"
+ *   boolean   threadsafe  C may call from any thread, default false
  *
  *   cb.ptr        the function pointer; null once closed
  *   cb.called     how many times C has called it
+ *   cb.dropped    calls from a foreign thread that were not delivered
  *   cb.exception  what fn threw in the last call, else undefined
  *   cb.funcObj    fn
+ *   cb.ref()      threadsafe: keeps the event loop alive; returns the count
+ *   cb.unref()    threadsafe: drops one ref; at 0 calls wait for a ref()
  *   cb.close()    frees the trampoline; same as [Symbol.dispose]
  *
- *   throws  TypeError if fn is not a function
+ *   throws  TypeError if fn is not a function, or a threadsafe callback
+ *           has a `struct *` argument
+ *
+ * a threadsafe call from a foreign thread is queued and runs later on the
+ * JS thread; C gets 0 back, and the event loop stays alive until unref() or
+ * close(). without the option such a call is dropped.
  *
  * each instance owns its ffi_closure and cif, built from `args` and
  * `returns`, so .ptr is a real trampoline.
  */
 typedef struct JSCallback {
   int ref_count, called;
-  int threadsafe; /* the option, as a boolean: it changes nothing yet */
+  int threadsafe; /* the option, as a boolean */
+  CallbackQueue* queue; /* calls from foreign threads; NULL unless threadsafe */
+  uintptr_t owner;      /* js_callback_thread_id() of the JS thread */
+  int refs;             /* ref() count; the loop is held while above 0 */
+  int dropped;          /* foreign calls not delivered; atomic */
   int open;       /* not closed: the callback keeps itself alive until close() */
   JSContext* ctx;
   struct list_head link;

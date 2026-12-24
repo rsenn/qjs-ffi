@@ -12,7 +12,7 @@ function assertThrows(fn) {
 
 await tests({
   'suffix is the platform library extension'() {
-    assert(suffix === 'so' || suffix === 'dll', 'unexpected suffix ' + suffix);
+    assert(suffix === 'so' || suffix === 'dll' || suffix === 'dylib', 'unexpected suffix ' + suffix);
   },
 
   'linkSymbols resolves libc symbols via RTLD_DEFAULT'() {
@@ -23,6 +23,15 @@ await tests({
 
     eq(5, symbols.abs(-5));
     eq(5n, symbols.strlen('hello'));
+  },
+
+  'close() makes the functions throw'() {
+    const lib = linkSymbols({ abs: { args: ['i32'], returns: 'i32' } });
+
+    eq('', Object.keys(lib).join());
+    lib.close();
+    lib.close();
+    assert(assertThrows(() => lib.symbols.abs(1)) instanceof TypeError);
   },
 
   'linkSymbols honours a spec-supplied ptr'() {

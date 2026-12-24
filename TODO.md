@@ -3,40 +3,7 @@
 What is left. Everything done is in the docs ([`doc/`](doc/README.md)) and the
 tests; this file lists only open work, most likely to matter first.
 
-## 1. bun:ffi differences still open
-
-Checked against <https://bun.com/docs/runtime/ffi> and Bun's `ffi.d.ts`.
-
-1. [ ] `JSCallback` option `threadsafe`: accepted and ignored (the `.threadsafe`
-   property reads it back as a boolean, see `doc/js-callback.md`). Needs a hop
-   to the JS thread (job queue / `os` message), or a clear `TypeError` until
-   then.
-2. [ ] **Postponed** (low value: bun's `viewSource` shows the C its own code
-   generator writes, and there is none here). `viewSource(symbols[, false])` /
-   `viewSource(fn, true)` returning the C declaration a binding stands for, in
-   bun's shapes (`string[]` / `string`):
-
-   ```js
-   viewSource({ add: { args: ['i32', 'i32'], returns: 'i32' } })
-   // ['int32_t add(int32_t a0, int32_t a1);']
-   viewSource({ args: ['pointer', 'f64'], returns: 'void' }, true)
-   // 'void (*)(void *a0, double a1)'
-   ```
-
-   *   `ffi-type.c`: a function giving the C spelling of a type spec (name,
-       alias, `FFIType` number or struct array, recursively), from
-       `ffi_resolve_type()` and a kind-to-C-type table (`K_I8` `int8_t`,
-       `K_POINTER` `void *`, `K_CSTRING` `const char *`, ...). An unresolved
-       type falls back as a call would: `i32` as an argument, `void` as a return.
-   *   `ffi.c`: `js_viewsource()` in `js_funcs` (2 arguments); keys in order;
-       it never calls `dlsym()` and ignores `ptr`; a non-object argument is a
-       `TypeError`.
-   *   `tests/test-view-source.js`, and a section in `doc/ffi.md` saying that it
-       shows declarations, not generated code.
-
-Do `viewSource` (if wanted) before `threadsafe`.
-
-## 2. Classes as types (`doc/struct.md`)
+## 1. Classes as types (`doc/struct.md`)
 
 1. [ ] **Array types in specs** (`"Point []"`, `"Point *[]"`, `"Point [3]"`):
    **blocked**, do not implement. Ownership, copy-back and length rules are
@@ -58,7 +25,7 @@ Do `viewSource` (if wanted) before `threadsafe`.
    could run `c++filt` at generation time, or a `demangle()` export could
    `dlsym(RTLD_DEFAULT, "__cxa_demangle")`. Not planned.
 
-## 3. gen-bindings C++ gaps
+## 2. gen-bindings C++ gaps
 
 1. [ ] Multiple and virtual inheritance: the `this` adjustment needs base offsets
    (`BaseOffsets` in the record layout dump, not captured yet). Extra bases are
@@ -75,7 +42,7 @@ Do `viewSource` (if wanted) before `threadsafe`.
    [`doc/internals/cxx-virtual-dispatch.md`](doc/internals/cxx-virtual-dispatch.md)
    lands.
 
-## 4. Constants and enums (`doc/dlopen.md#constants`)
+## 3. Constants and enums (`doc/dlopen.md#constants`)
 
 1. [ ] **Struct fields** (not started): a field `{ type: 'u32', enum: symbols.Color }`
    reads the number and writes a number or a name (generated classes);
@@ -84,7 +51,7 @@ Do `viewSource` (if wanted) before `threadsafe`.
    negative; `i32` is the portable default).
 3. [ ] A name written for an enum parameter (`f('RED')`): not supported.
 
-## 5. gen-bindings for other runtimes
+## 4. gen-bindings for other runtimes
 
 `--target=bun|deno|node` work (`tests/test-gen-bindings-{bun,deno,node}.js`);
 by-value structs and variadics are skipped, as noted in `doc/gen-bindings.md`.
@@ -98,7 +65,7 @@ by-value structs and variadics are skipped, as noted in `doc/gen-bindings.md`.
 4. [ ] The scripts under `tools/gen-bindings/` still import the native `json`
    module (`JsonParser`), so they do not run under node or bun yet.
 
-## 6. gen-bindings gaps vs hand-written modules
+## 5. gen-bindings gaps vs hand-written modules
 
 Found by [`doc/generated-vs-handwritten.md`](doc/generated-vs-handwritten.md)
 (problem numbers refer to its "Problems found in the generator"). Most valuable first.

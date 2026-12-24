@@ -35,6 +35,7 @@ cb = new JSCallback(fn, { args, returns })
 | --------- | -------- | ---------------------------------------------------------------------------- |
 | `fn`      | yes      | The JS function to call back into. Must be callable, or a `TypeError` is thrown. |
 | `args`    | no       | Array of types, names or `FFIType` numbers (see [Types](#types)) declaring the native parameter list, in order. Omit or use `[]` for a callback that takes no arguments; a value that is not an array is a `TypeError`. At most 32 arguments; more is a `TypeError`. |
+| `threadsafe` | no    | `true`: C may call from any thread, see [threadsafe callbacks](#threadsafe-callbacks). Default `false`. |
 | `returns` | no       | Type name for the value the native return slot expects (see [Types](#types)). Defaults to `"void"`. |
 
 Throws if `ffi_closure_alloc()`/`ffi_prep_cif()`/`ffi_prep_closure_loc()`
@@ -46,6 +47,38 @@ and `cb.ptr` are the same there, and a closed callback is a `TypeError`.
 (`toArrayBuffer()` wants an address, not a callback.) The
 `buffer_length` type is not supported in a callback (`TypeError`).
 
+## Threadsafe callbacks
+
+A callback that C calls from a thread of its own needs `threadsafe: true`.
+Without it such a call is not run: `fn` is left alone, C gets `0`, `.dropped`
+counts it and the first one prints a warning on stderr.
+
+```js
+const cb = new JSCallback(n => console.log(n), { args: ['i32'], threadsafe: true });
+
+library.startWorker(cb.ptr); // calls cb from its own thread
+
+// ... when the library has stopped calling
+cb.close();
+```
+
+*   A call from a foreign thread is queued and returns at once. `fn` runs later
+    on the JS thread, from the event loop, one call per turn.
+*   C gets `0` back, whatever `fn` returns: declare the function `void` in C.
+*   The arguments are copied at the call. A `cstring` is copied too; any other
+    pointer must still be valid when `fn` runs.
+*   **An open threadsafe callback keeps the event loop alive** (bun's does not).
+    `close()` it, or `unref()` it, or the script does not end. Calls that arrive
+    while it is unref'ed wait for the next `ref()`.
+*   A class argument (`"Point *"`) is a `TypeError`: what it points to may be
+    gone when `fn` runs.
+*   `close()` drops the calls still queued. Call it only when C has stopped
+    calling.
+*   What `fn` throws is in `.exception` and is reported by the event loop;
+    quickjs-ng ends the loop there.
+*   A call made on the JS thread runs at once, as without the option.
+*   Not on Windows, Emscripten or WASI: the constructor throws a `TypeError`.
+
 ## Properties
 
 | Property    | Type      | Description                                                                 |
@@ -54,7 +87,8 @@ and `cb.ptr` are the same there, and a closed callback is a `TypeError`.
 | `.called`   | `number`  | How many times the trampoline has been invoked by native code so far.        |
 | `.funcObj`  | `Function`| The wrapped JS function passed to the constructor.                          |
 | `.exception`| any       | The exception thrown by the JS function on its most recent invocation, or `undefined` if it didn't throw. Reset to `undefined` at the start of each invocation. |
-| `.threadsafe` | boolean | The `threadsafe` option as a boolean, `false` by default. The option is accepted for bun's sake; the callback still runs only when native code calls it on the JS thread. |
+| `.dropped`  | `number`  | Calls from a foreign thread that were not delivered: all of them without `threadsafe`, else only those lost for lack of memory. |
+| `.threadsafe` | boolean | The `threadsafe` option as a boolean, `false` by default. See [threadsafe callbacks](#threadsafe-callbacks). |
 
 `JSCallback.list` is a static getter returning an array snapshot of every
 currently-live `JSCallback` instance (useful for debugging/introspection).
@@ -78,6 +112,9 @@ that is not needed for the life of the program.
 
 ## Methods
 
+- `.ref()`, `.unref()` -- raise or lower the count that keeps the event loop
+  alive for a `threadsafe` callback (it starts at 1) and return the new count.
+  `0`, and no effect, without `threadsafe` or once closed.
 - `.close()` -- frees the `ffi_closure` (and the stored arg-type arrays), and
   lets the callback go. `.ptr` must not be called by
   native code afterward. Safe to call more than once.

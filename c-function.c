@@ -378,6 +378,16 @@ js_cfunction_close(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst
   return JS_UNDEFINED;
 }
 
+/* appends a function or a variable holder to the list close() walks;
+ * an undefined list is a library that never closes them */
+static void
+js_closables_add(JSContext* ctx, JSValueConst closables, JSValueConst item) {
+  int64_t len = 0;
+
+  if(JS_IsObject(closables) && !js_try_get_length(ctx, closables, &len))
+    JS_DefinePropertyValueUint32(ctx, closables, len, JS_DupValue(ctx, item), JS_PROP_C_W_E);
+}
+
 /* a variable exported from C: JS reads it with `symbols.n` (converted like
  * a return value) and writes it with `symbols.n = 7` (like an argument).
  * doc/dlopen.md has the JS side. */
@@ -420,6 +430,9 @@ js_variable_get(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst ar
                 JSValueConst data[]) {
   VariableData* v = JS_GetOpaque(data[0], js_variable_class_id);
 
+  if(!v->addr)
+    return JS_ThrowTypeError(ctx, "%s: the library is closed", v->name);
+
   /* struct or array: an ArrayBuffer over the memory itself, no copy and
    * no free function. */
   if(v->sig.ret_kind == K_STRUCT)
@@ -438,6 +451,9 @@ js_variable_set(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst ar
   VariableData* v = JS_GetOpaque(data[0], js_variable_class_id);
   JSValueConst arg = argc > 0 ? argv[0] : JS_UNDEFINED;
   union native_value nv;
+
+  if(!v->addr)
+    return JS_ThrowTypeError(ctx, "%s: the library is closed", v->name);
 
   if(v->readonly)
     return JS_ThrowTypeError(ctx, "%s is read-only", v->name);
@@ -837,7 +853,7 @@ out:
 
 int
 js_variable_define(JSContext* ctx, JSValueConst obj, JSAtom prop, void* addr, JSValueConst spec,
-                   const char* who, const char* name, JSValueConst types) {
+                   const char* who, const char* name, JSValueConst types, JSValueConst closables) {
   JSValue address = JS_GetPropertyStr(ctx, spec, "address"),
           readonly = JS_GetPropertyStr(ctx, spec, "readonly");
   int want_address = JS_ToBool(ctx, address) > 0, want_readonly = JS_ToBool(ctx, readonly) > 0;
@@ -922,6 +938,8 @@ js_variable_define(JSContext* ctx, JSValueConst obj, JSAtom prop, void* addr, JS
 
   JS_SetOpaque(holder, v);
   v = NULL;
+
+  js_closables_add(ctx, closables, holder);
 
   getter = JS_NewCFunctionData(ctx, js_variable_get, 0, 0, 1, (JSValueConst*)&holder);
   setter = JS_NewCFunctionData(ctx, js_variable_set, 1, 0, 1, (JSValueConst*)&holder);
@@ -1014,6 +1032,60 @@ js_cfunction_constructor(JSContext* ctx, JSValueConst this_val, int argc, JSValu
 
   JS_FreeValue(ctx, ptr_val);
   return js_cfunction_create(ctx, fp, options, JS_UNDEFINED);
+}
+
+/* close() of a library. data: the closables, free_state and state as
+ * pointers; free_state is cleared, so it runs once */
+static JSValue
+js_library_close(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst argv[], int magic, JSValue* data) {
+  int64_t len = 0, state = 0, fn = 0;
+
+  if(js_try_get_length(ctx, data[0], &len))
+    return JS_EXCEPTION;
+
+  for(int64_t i = 0; i < len; i++) {
+    JSValue item = JS_GetPropertyUint32(ctx, data[0], i);
+    VariableData* v;
+
+    if((v = JS_GetOpaque(item, js_variable_class_id)))
+      v->addr = NULL;
+    else
+      JS_FreeValue(ctx, js_cfunction_close(ctx, item, 0, NULL));
+
+    JS_FreeValue(ctx, item);
+  }
+
+  JS_ToInt64Ext(ctx, &fn, data[1]);
+  JS_ToInt64Ext(ctx, &state, data[2]);
+
+  if(fn) {
+    JS_FreeValue(ctx, data[1]);
+    data[1] = JS_NewInt32(ctx, 0);
+    ((js_library_free*)(intptr_t)fn)((void*)(intptr_t)state);
+  }
+
+  return JS_UNDEFINED;
+}
+
+JSValue
+js_library_new(JSContext* ctx, JSValue symbols, JSValueConst closables, js_library_free* free_state, void* state) {
+  JSValueConst data[3] = {
+      closables,
+      JS_NewInt64(ctx, (int64_t)(intptr_t)free_state),
+      JS_NewInt64(ctx, (int64_t)(intptr_t)state),
+  };
+  JSValue result = JS_NewObject(ctx);
+
+  /* as in bun: cc() enumerates close only, linkSymbols(), which has no
+   * free_state, nothing */
+  JS_DefinePropertyValueStr(ctx, result, "symbols", symbols, JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  JS_DefinePropertyValueStr(ctx, result, "close", JS_NewCFunctionData(ctx, js_library_close, 0, 0, 3, data),
+                            free_state ? JS_PROP_C_W_E : JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE);
+  js_callback_define_dispose(ctx, result);
+
+  JS_FreeValue(ctx, data[1]);
+  JS_FreeValue(ctx, data[2]);
+  return result;
 }
 
 int

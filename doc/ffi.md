@@ -25,7 +25,7 @@ Everything is imported from `"ffi"`:
 import { dlopen, dlsym, dlclose, dlerror, errno,
          linkSymbols, CFunction, JSCallback, cc,
          ptr, toBuffer, toArrayBuffer, toPointer, toString, read, write, CString,
-         FFIType, suffix, pointerSize, JSContext, debug,
+         FFIType, suffix, pointerSize, JSContext, debug, viewSource,
          RTLD_LAZY, RTLD_NOW, RTLD_GLOBAL, RTLD_LOCAL,
          RTLD_NODELETE, RTLD_NOLOAD, RTLD_DEEPBIND,
          RTLD_DEFAULT, RTLD_NEXT } from 'ffi';
@@ -184,6 +184,28 @@ const view = new Uint8Array(toArrayBuffer(p, 1, 2)); // [2, 3], aliasing `bytes`
 
 See [Pointers and memory](pointers.md).
 
+## viewSource
+
+The C declarations that a symbols object stands for. Nothing is looked up, and
+`ptr` is ignored.
+
+```js
+import { viewSource } from 'ffi';
+
+viewSource({ add: { args: ['i32', 'i32'], returns: 'i32' } });
+// ['int32_t add(int32_t a0, int32_t a1);']
+
+viewSource({ args: ['pointer', 'f64'], returns: 'void' }, true);
+// 'void (*)(void *a0, double a1)'
+```
+
+*   One string per key, in order; with a second argument of `true`, the argument
+    is one spec and the result one pointer type.
+*   A variable reads `extern int64_t n;`, a constant `#define K 4096`, an enum
+    `enum E { A = 0, B = 4 };`.
+*   A struct by value is spelled out, members named `m0`, `m1`, ...
+*   A non-object, or a type that a call would refuse, is a `TypeError`.
+
 ## Compiling C
 
 `cc()` compiles C source in memory with TinyCC and returns its functions, with
@@ -228,14 +250,7 @@ pointer outlives nothing. In particular
 
 ## Differences from bun:ffi
 
-This module follows bun:ffi but is not a drop-in replacement yet. The open
-items are tracked in [TODO.md](../TODO.md#1-bunffi-differences-still-open):
-
-Not implemented:
-
-*   `JSCallback`'s `threadsafe` option works as a property only: it reads back as
-    `true`, and the callback still runs on the JS thread alone. `viewSource` is
-    missing.
+This module follows bun:ffi; the places where it differs are below.
 
 Extensions, which bun does not have (none of them changes what a bun:ffi
 script does):
@@ -251,6 +266,14 @@ script does):
 *   the [node:ffi](node-ffi.md) API.
 
 Different on purpose or for now:
+
+*   `dlopen()` takes a path string only; a `URL` or `BunFile` is converted to
+    its string and not found.
+*   [`viewSource()`](#viewsource) returns C declarations; bun returns the C code
+    of the wrappers it generates, and there is none here.
+*   An open [`threadsafe` callback](js-callback.md#threadsafe-callbacks) keeps
+    the process alive until `close()` or `unref()`; bun's does not. A call made on the JS
+    thread runs at once.
 
 *   `toBuffer()` returns an `ArrayBuffer` (QuickJS has no `Buffer`).
 *   `read.ptr` and every pointer result are exact (a `bigint` above 2^53 - 1);

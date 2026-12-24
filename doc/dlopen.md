@@ -54,10 +54,11 @@ then.
 ## `linkSymbols`
 
 ```js
-const { symbols } = linkSymbols(symbolSpecs);
+const { symbols, close } = linkSymbols(symbolSpecs);
 ```
 
-Like `dlopen()`, without opening a library, and without `close()`. A spec is
+Like `dlopen()`, without opening a library. `close()` (or `using`) makes the
+functions throw a `TypeError`, and the variables too. A spec is
 resolved from its own `ptr` if it has one (a non-NULL `number` or `bigint`; NULL,
 a string or anything else is a `TypeError`), and otherwise with `dlsym(RTLD_DEFAULT, name)`. It makes
 functions from pointers you got elsewhere in one call:
