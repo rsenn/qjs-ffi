@@ -1,6 +1,6 @@
-import { writeFileSync, readFileSync } from "fs";
+import { existsSync, writeFileSync, readFileSync } from "fs";
 import { usage, parseArgs } from "./args.js";
-import { sourceFilter, runClangAstDump } from "./clang.js";
+import { sourceFilter, includeDirs, runClangAstDump } from "./clang.js";
 import { collectIR, newIR, mergeIR } from "./ir.js";
 import { resolveByValue } from "./by-value.js";
 import { nameCollisions } from "./names.js";
@@ -13,16 +13,21 @@ import { toSource } from "./source.js";
 import { scanDefines, localIncludes } from "./defines.js";
 
 /* the #define constants of `file`, those of the headers it includes with
- * quotes first (only with --follow-includes, and only under its directory). */
+ * quotes first (only with --follow-includes, found next to `file` or under
+ * a -I directory). */
 function definesOf(file, opts, known, visited = new Set()) {
-  const text = visited.has(file) ? null : readFileSync(file, "utf-8");
+  const text = visited.has(file) || !existsSync(file) ? null : readFileSync(file, "utf-8");
   const dir = file.replace(/[^/]*$/, "");
   const out = [];
 
   visited.add(file);
   if(text === null) return out;
 
-  if(opts.followIncludes) for(const inc of localIncludes(text)) out.push(...definesOf(dir + inc, opts, known, visited));
+  if(opts.followIncludes) for(const inc of localIncludes(text)) {
+      const from = [dir, ...includeDirs(opts)].map(d => d + inc).find(f => existsSync(f));
+
+      if(from) out.push(...definesOf(from, opts, known, visited));
+    }
 
   return out.concat(scanDefines(text, known));
 }

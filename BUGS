@@ -1,8 +1,3 @@
-- tests-gen-bindings-by-value-fail (tools/gen-bindings/main.js:1): 7 suites fail, mostly TypeError not a function
-  or missing by-value bindings, with HEAD's generator and with the working-tree one.
-
-    QUICKJS_MODULE_PATH=build/x86_64-linux-debug sh tests/run-all.sh
-
 - run-all-uses-installed-ffi (tests/run-all.sh:11): without QUICKJS_MODULE_PATH the suites import the installed
   ffi.so, not the build.
 

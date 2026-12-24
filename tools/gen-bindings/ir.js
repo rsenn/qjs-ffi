@@ -86,8 +86,7 @@ export function collectEnumIndex(root) {
       enumsById[node.id] = { name: node.name || null, constants: enumConstants(node) };
       if(node.name) tagToId[scope + node.name] = node.id;
     } else if(node.kind === "TypedefDecl" && node.inner) {
-      const elaborated = node.inner.find(c => c.kind === "ElaboratedType");
-      const owned = elaborated && elaborated.ownedTagDecl;
+      const owned = ownedTag(node);
 
       if(owned && owned.kind === "EnumDecl") typedefToEnumId[scope + node.name] = owned.id;
     }
@@ -471,8 +470,7 @@ export function collectIR(root, isSourceFile, idPrefix) {
     const resolved = node.type.desugaredQualType;
     const m = mapCType(resolved || cType, typedefs, enumIndex);
     const entry = { name, kind: node.kind === "TypeAliasDecl" ? "using" : "typedef", type: typeName(m, cType), cType };
-    const elaborated = (node.inner || []).find(c => c.kind === "ElaboratedType");
-    const owned = elaborated && elaborated.ownedTagDecl;
+    const owned = ownedTag(node);
     const layout = (root.layouts || {})["typedef " + name];
 
     if(resolved && resolved !== cType) entry.resolved = resolved;
@@ -991,8 +989,7 @@ export function collectRecordTypedefs(root) {
   walkDecls(root.inner, (node, scope) => {
     if(node.kind !== "TypedefDecl") return;
 
-    const elaborated = (node.inner || []).find(c => c.kind === "ElaboratedType");
-    const owned = elaborated && elaborated.ownedTagDecl;
+    const owned = ownedTag(node);
 
     if(owned && (owned.kind === "RecordDecl" || owned.kind === "CXXRecordDecl")) (names[owned.id] = names[owned.id] || []).push(scope + node.name);
   });
@@ -1001,3 +998,40 @@ export function collectRecordTypedefs(root) {
 }
 
 /* --- code generation ----------------------------------------------------- */
+
+function ownedTag(node) {
+  for(const c of node.inner || []) {
+    if(c.kind === "ElaboratedType") return c.ownedTagDecl;
+    if(c.kind === "RecordType" || c.kind === "EnumType") return c.isTagOwned ? c.decl : undefined;
+  }
+}
+
+/* clang >= 22 prints `Kind` for geo::Kind: fill in desugaredQualType */
+export function qualifyNames(root) {
+  const known = new Set();
+  const NAMED = /^(EnumDecl|RecordDecl|CXXRecordDecl)$/;
+  const SCOPE = /^(NamespaceDecl|RecordDecl|CXXRecordDecl)$/;
+  const visit = (nodes, scope, fn) => {
+    for(const n of nodes || []) {
+      fn(n, scope);
+      visit(n.inner, SCOPE.test(n.kind) && n.name ? scope.concat(n.name) : scope, fn);
+    }
+  };
+  const fix = (type, scope) => {
+    const m = type && /^(const )?([\w:]+)$/.exec(type.desugaredQualType || type.qualType);
+    if(!m) return;
+    for(let i = scope.length; i > 0; i--) {
+      const q = scope.slice(0, i).join("::") + "::" + m[2];
+      if(known.has(q)) return void (type.desugaredQualType = (m[1] || "") + q);
+    }
+  };
+
+  visit(root.inner, [], (n, s) => NAMED.test(n.kind) && n.name && known.add(s.concat(n.name).join("::")));
+  visit(root.inner, [], (n, s) => {
+    // anonymous `typedef union {..} un;`: clang 18 desugars to `un`
+    const tag = n.kind === "TypedefDecl" && (n.inner || []).find(c => c.kind === "RecordType");
+    if(tag && !tag.decl.name && !n.type.desugaredQualType) n.type.desugaredQualType = n.name;
+    if(/^(ParmVarDecl|FieldDecl|VarDecl|TypedefDecl|TypeAliasDecl)$/.test(n.kind)) fix(n.type, s);
+    for(const b of n.bases || []) fix(b.type, n.name ? s.concat(n.name) : s);
+  });
+}

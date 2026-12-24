@@ -1,8 +1,8 @@
-import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, statSync, unlinkSync, writeFileSync, readFileSync } from "fs";
+import { closeSync, existsSync, mkdirSync, openSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, readFileSync } from "fs";
 import { execSync } from "child_process";
 import { JsonParser } from "json";
 import { AstCondenser } from "./condense.js";
-import { walkDecls, collectRecordTypedefs, lowerSpecializations } from "./ir.js";
+import { qualifyNames, walkDecls, collectRecordTypedefs, lowerSpecializations } from "./ir.js";
 import { header } from "./emit/common.js";
 import { parseVtableIndices, parseVtableBlocks } from "./vtable.js";
 
@@ -10,12 +10,33 @@ function shquote(s) {
   return "'" + String(s).replace(/'/g, "'\\''") + "'";
 }
 
+/* the -I directories as spelled and as realpath, each with a trailing `/`:
+ * `-I inc/` -> ["inc/", "/abs/inc/"]; clang prints either in loc.file. */
+export function includeDirs(opts) {
+  const out = [];
+
+  for(const inc of opts.includes || []) {
+    const spelled = inc.replace(/\/*$/, "/");
+    let real = null;
+
+    try {
+      real = realpathSync(inc).replace(/\/*$/, "/");
+    } catch(e) {}
+
+    for(const d of [spelled, real]) if(d && d !== "/" && !out.includes(d)) out.push(d);
+  }
+
+  return out;
+}
+
 /* Whether a declaration from file `f` is one to collect for `source`: the
- * source itself, or with --follow-includes any file under its directory. */
+ * source itself, or with --follow-includes any file under its directory or
+ * under a -I directory. */
 export function sourceFilter(opts, source) {
   const dir = source.replace(/[^/]*$/, "");
+  const dirs = opts.followIncludes ? includeDirs(opts).concat(dir !== "" ? [dir] : []) : [];
 
-  return f => f === source || (opts.followIncludes && dir !== "" && f !== null && f.startsWith(dir));
+  return f => f === source || (f !== null && dirs.some(d => f.startsWith(d)));
 }
 
 /* A .h header is ambiguous, so it needs --c++ to be parsed as C++. */
@@ -51,11 +72,15 @@ function mtime(path) {
   }
 }
 
-/* runs the shell command `cmd`; its output goes where `cmd` redirects it, and a failing exit status is not an error here. */
+/* runs the shell command `cmd`; its output goes where `cmd` redirects it.
+ * returns null on success, else the error carrying status and signal. */
 function shell(cmd) {
   try {
     execSync(cmd, { stdio: "ignore" });
-  } catch(e) {}
+  } catch(e) {
+    return e;
+  }
+  return null;
 }
 
 function rm(path) {
@@ -65,21 +90,25 @@ function rm(path) {
 }
 
 /* Bump when AstCondenser's output changes, so stale caches are not reused. */
-const AST_CACHE_VERSION = 13;
+const AST_CACHE_VERSION = 14;
 
 function cachePath(opts, source, cmd) {
-  return opts.cacheDir.replace(/\/*$/, "/") + source.replace(/.*\//, "") + "." + fnv1a(AST_CACHE_VERSION + "\0" + cmd + "\0" + source + "\0" + opts.followIncludes) + ".ast.json";
+  return opts.cacheDir.replace(/\/*$/, "/") + source.replace(/.*\//, "") + "." + fnv1a(AST_CACHE_VERSION + "\0" + cmd + "\0" + source + "\0" + opts.followIncludes + "\0" + (opts.followIncludes ? includeDirs(opts).join(":") : "")) + ".ast.json";
 }
 
 function mkdirs(dir) {
   try {
     if(dir) mkdirSync(dir, { recursive: true, mode: 0o755 });
-  } catch(e) {}
+  } catch(e) {
+    throw new Error("cannot create cache directory " + dir + ": " + e.message);
+  }
 }
 
 /* Loads the condensed AST from the cache if no file it was built from is
  * newer than it, else null. */
 function readAstCache(file) {
+  if(!existsSync(file)) return null;
+
   const cached = readFileSync(file, "utf-8");
   if(cached === null) return null;
 
@@ -373,26 +402,41 @@ function runClangOnce(opts, source) {
   const errFile = opts.cacheDir.replace(/\/*$/, "/") + "clang-" + fnv1a(source + Date.now()) + ".err";
   const astFile = errFile.replace(/\.err$/, ".ast");
 
-  shell(cmd + " >" + shquote(astFile) + " 2>" + shquote(errFile));
+  const failure = shell(cmd + " >" + shquote(astFile) + " 2>" + shquote(errFile));
 
   let ast = null,
-    error = null;
-  const fd = openSync(astFile, "r");
+    error = null,
+    fd = null;
 
   try {
-    ast = new AstCondenser(new JsonParser((buf, len) => readSync(fd, new Uint8Array(buf), 0, len, null), source)).root();
+    fd = openSync(astFile, "r");
   } catch(e) {
     error = e;
   }
 
-  closeSync(fd);
+  if(fd !== null) {
+    try {
+      ast = new AstCondenser(new JsonParser((buf, len) => readSync(fd, new Uint8Array(buf), 0, len, null), source)).root();
+    } catch(e) {
+      error = e;
+    }
+
+    closeSync(fd);
+  }
+
   rm(astFile);
 
-  const errText = readFileSync(errFile, "utf-8") || "";
+  const errText = existsSync(errFile) ? readFileSync(errFile, "utf-8") || "" : "";
 
   rm(errFile);
 
-  if(!ast || !ast.inner) throw new Error((error ? "failed to parse clang AST JSON output: " + error.message + "; " : "clang produced no output; ") + "stderr was:\n" + errText);
+  if(!ast || !ast.inner) {
+    const how = failure ? "clang failed (" + (failure.signal ? "signal " + failure.signal : "exit status " + failure.status) + "); " : "";
+
+    throw new Error(how + (error ? "failed to parse clang AST JSON output: " + error.message + "; " : "clang produced no output; ") + "command: " + cmd + "\nstderr was:\n" + errText);
+  }
+
+  qualifyNames(ast);
 
   const diagnostics = parseDiagnostics(errText);
 
@@ -403,7 +447,10 @@ function runClangOnce(opts, source) {
 
   if(opts.cache) {
     try {
-      writeFileSync(cache, JSON.stringify({ files: astFiles(ast), ast }));
+      const tmp = cache + "." + fnv1a(String(Date.now())) + ".tmp";
+
+      writeFileSync(tmp, JSON.stringify({ files: astFiles(ast), ast }));
+      renameSync(tmp, cache);
     } catch(e) {}
   }
 

@@ -57,7 +57,7 @@ function nodePolicy(parent, kind) {
       return CLASS_KINDS.has(kind) || kind === "AlignedAttr" ? "full" : kind === "AccessSpecDecl" || kind === "PackedAttr" || kind === "FinalAttr" ? "leaf" : "skip";
     case "TypedefDecl":
     case "TypeAliasDecl":
-      return kind === "ElaboratedType" ? "leaf" : "skip";
+      return kind === "ElaboratedType" || kind === "RecordType" || kind === "EnumType" ? "leaf" : "skip";
     case "VarDecl":
     case "EnumConstantDecl":
     case "FieldDecl":
@@ -67,7 +67,7 @@ function nodePolicy(parent, kind) {
   return EXPR_KIND.test(parent) && EXPR_KIND.test(kind) ? "expr" : "skip";
 }
 
-const { NEED_DATA, NONE, OBJECT, OBJECT_END, ARRAY, ARRAY_END, KEY, STRING, TRUE, FALSE, NULL, NUMBER } = JsonParser;
+const { OBJECT, OBJECT_END, ARRAY, ARRAY_END, KEY, STRING, TRUE, FALSE, NULL, NUMBER } = JsonParser;
 
 export class AstCondenser {
   constructor(parser) {
@@ -80,17 +80,18 @@ export class AstCondenser {
   }
 
   next() {
-    const t = this.p.parse();
-    if(t === NEED_DATA) throw new Error("unexpected end of clang AST JSON");
-    return t;
+    const r = this.p.next();
+    if(r.done) throw new Error("unexpected end of clang AST JSON");
+    this.token = r.value.value;
+    return r.value.type;
   }
 
   scalar(t) {
     switch (t) {
       case STRING:
-        return this.p.token;
+        return this.token;
       case NUMBER:
-        return Number(this.p.token);
+        return Number(this.token);
       case TRUE:
         return true;
       case FALSE:
@@ -109,11 +110,11 @@ export class AstCondenser {
       const u = this.next();
 
       if(u === KEY) {
-        key = this.p.token;
+        key = this.token;
         continue;
       }
 
-      if(u === NUMBER && key === "line") this.line = Number(this.p.token);
+      if(u === NUMBER && key === "line") this.line = Number(this.token);
       key = null;
 
       if(u === OBJECT || u === ARRAY) depth++;
@@ -128,7 +129,7 @@ export class AstCondenser {
       const o = {};
 
       for(let u; (u = this.next()) !== OBJECT_END;) {
-        const key = this.p.token;
+        const key = this.token;
         const v = this.next();
 
         if(keys && !keys.has(key)) this.skip(v);
@@ -159,7 +160,7 @@ export class AstCondenser {
       policy = "full";
 
     for(let u; (u = this.next()) !== OBJECT_END;) {
-      const key = this.p.token;
+      const key = this.token;
       const v = this.next();
 
       if(kind === undefined) {

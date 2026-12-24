@@ -174,7 +174,7 @@ export function mapCType(qualTypeRaw, typedefs, enumIndex, depth, byValue) {
   }
 
   const enumMatch = t.match(/^enum\s+(\S+)$/);
-  if(enumMatch) return { cf: 'i32', supported: true, enumId: enumIndex && enumIndex.tagToId[enumMatch[1]] };
+  if(enumMatch) return { cf: 'i32', supported: true, enumId: enumIndex && (enumIndex.tagToId[enumMatch[1]] || enumIndex.typedefToEnumId[enumMatch[1]]) };
   if(/^enum\b/.test(t)) return { cf: 'i32', supported: true };
   if(/^union\b/.test(t)) return { supported: false, reason: 'union passed by value is not supported' };
   if(/^struct\b/.test(t)) return byValue ? provisionalStruct(t.replace(/^struct\s+/, ''), 'struct passed by value is not supported') : { supported: false, reason: 'struct/union passed by value is not supported' };
