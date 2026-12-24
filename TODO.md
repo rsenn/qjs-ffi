@@ -19,8 +19,6 @@ tests; this file lists only open work, most likely to matter first.
    it gets at least as fast.
 4. [ ] `lib/bindings/*.js` are not regenerated with the current generator.
 5. [ ] No example in `examples/` uses the generated classes yet; switch one.
-6. [ ] `structuredClone` of an instance copies the bytes into a plain
-   `ArrayBuffer` and loses the prototype: acceptable, not yet documented.
 7. [ ] Demangling C++ symbols (to name methods from `_ZN3Dog5speakEv`): `gen-bindings`
    could run `c++filt` at generation time, or a `demangle()` export could
    `dlsym(RTLD_DEFAULT, "__cxa_demangle")`. Not planned.
@@ -47,8 +45,6 @@ tests; this file lists only open work, most likely to matter first.
 1. [ ] **Struct fields** (not started): a field `{ type: 'u32', enum: symbols.Color }`
    reads the number and writes a number or a name (generated classes);
    `toJSON` and inspect show the name via the reverse map.
-2. [ ] An enum without `type` is `i32` (gcc picks unsigned when no value is
-   negative; `i32` is the portable default).
 3. [ ] A name written for an enum parameter (`f('RED')`): not supported.
 
 ## 4. gen-bindings for other runtimes
@@ -60,8 +56,6 @@ by-value structs and variadics are skipped, as noted in `doc/gen-bindings.md`.
    could be added to the one `dlopen()`.
 2. [ ] What the Node layer lacks of `read`/`write`/`toArrayBuffer` (`lib/node/ffi.js`,
    `doc/node-ffi.md`) is still to be listed.
-3. [ ] A C++ class under `--target=deno` is expected to work (mangled names are
-   plain symbol names) but was never probed.
 4. [ ] The scripts under `tools/gen-bindings/` still import the native `json`
    module (`JsonParser`), so they do not run under node or bun yet.
 
