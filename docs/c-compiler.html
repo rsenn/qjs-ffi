@@ -36,7 +36,7 @@
   <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
 </header>
 <div class="layout">
-<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="c-compiler.html" class="here">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html">CXXFunction</a></li><li><a href="c-compiler.html" class="here">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li><li><a href="generated-vs-handwritten.html">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
 <main class="doc">
 <article><h1 id="cc-compile-and-run-c-from-javascript"><a class="anchor" href="#cc-compile-and-run-c-from-javascript" aria-hidden="true">#</a>cc(): compile and run C from JavaScript</h1>
 <p><code>cc()</code> compiles C source in memory with <a href="https://bellard.org/tcc/" target="_blank" rel="noopener">TinyCC</a>
@@ -163,8 +163,16 @@ create and receive JavaScript values directly, do not exist here.</p>
 <h2 id="errors"><a class="anchor" href="#errors" aria-hidden="true">#</a>Errors</h2>
 <div class="tablewrap"><table><thead><tr><th>Situation</th><th>Thrown</th></tr></thead><tbody><tr><td><code>options</code> not an object, <code>symbols</code> missing, <code>source</code> missing or of a wrong type</td><td><code>TypeError</code></td></tr><tr><td>C does not compile (syntax error, unresolved reference, unreadable file, bad option)</td><td><code>InternalError</code>, the message carrying TinyCC's diagnostics (first 1 KiB)</td></tr><tr><td>a name in <code>symbols</code> not defined by the code</td><td><code>TypeError</code></td></tr></tbody></table></div>
 <h2 id="lifetime"><a class="anchor" href="#lifetime" aria-hidden="true">#</a>Lifetime</h2>
-<p>The compiled code is never freed -- like Bun, <code>cc()</code> has no <code>close()</code>. The
-returned functions stay valid for as long as the process runs, and compiling
+<p><code>cc()</code> returns <code>{ symbols, close() }</code>, as in Bun. <code>close()</code> (or <code>using</code>) frees
+the compiled code; the functions and variables of <code>symbols</code> then throw a
+<code>TypeError</code>.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">const</span> <span class="t-id">lib</span> <span class="t-op">=</span> <span class="t-fn">cc</span>({ <span class="t-id">source</span>, <span class="t-id">symbols</span> });
+
+<span class="t-id">lib</span>.<span class="t-prop">symbols</span>.<span class="t-fn">hello</span>();
+<span class="t-id">lib</span>.<span class="t-fn">close</span>();</code></pre></div>
+<p>Without <code>close()</code> the code stays for as long as the process runs. A pointer or
+<code>ArrayBuffer</code> taken from the code dangles after <code>close()</code>, and <code>close()</code> must
+not be called while the code is running (from a callback it called). Compiling
 the same code twice produces two independent copies.</p>
 <h2 id="differences-from-bun"><a class="anchor" href="#differences-from-bun" aria-hidden="true">#</a>Differences from Bun</h2>
 <ul>
@@ -187,9 +195,15 @@ revision of <a href="https://github.com/TinyCC/tinycc" target="_blank" rel="noop
 <code>libtcc.a</code> into the <code>ffi</code> module (and into <code>quickjs-ffi.a</code> when
 <code>BUILD_STATIC</code> is on).</p>
 <p>TinyCC's own runtime files (its <code>libtcc1.a</code> and headers such as <code>stddef.h</code> and
-<code>stdarg.h</code>) are looked up in the build tree's <code>libtcc-*/install/lib/tcc</code>; that
-path is compiled into the module, so a built module should be used from where
-it was built.</p>
+<code>stdarg.h</code>) are looked up at run time, in the first of these that exists:</p>
+<ol>
+<li><code>ffi-tcc/</code> in the directory of the <code>ffi</code> module, where <code>cmake --install</code>
+copies them; copy it along when you copy the module to another machine.</li>
+<li>The build tree's <code>libtcc-*/install/lib/tcc</code>, for a module used where it was
+built.</li>
+<li>The install directory compiled into the module, for <code>quickjs-ffi.a</code>
+linked into an executable.</li>
+</ol>
 <h2 id="see-also"><a class="anchor" href="#see-also" aria-hidden="true">#</a>See also</h2>
 <ul>
 <li><a href="types.html">Types and ABI</a> -- the type names and struct-by-value rules</li>

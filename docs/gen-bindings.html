@@ -36,7 +36,7 @@
   <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
 </header>
 <div class="layout">
-<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html" class="here">Generating bindings</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html">CXXFunction</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html" class="here">Generating bindings</a></li><li><a href="generated-vs-handwritten.html">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
 <main class="doc">
 <article><h1 id="generating-bindings"><a class="anchor" href="#generating-bindings" aria-hidden="true">#</a>Generating bindings</h1>
 <p><code>tools/gen-bindings.js</code> reads a C or C++ header with clang and writes a
@@ -784,10 +784,10 @@ of qjs-modules, so a script can import it (<code>--emit-ir</code> takes <code>--
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> <span class="t-id">specs</span> <span class="t-kw">from</span> <span class="t-str">'./geom.specs.js'</span>;
 
 <span class="t-kw">const</span> <span class="t-id">lib</span> <span class="t-op">=</span> <span class="t-fn">dlopen</span>(<span class="t-id">specs</span>.<span class="t-prop">library</span>, <span class="t-id">specs</span>.<span class="t-prop">symbols</span>);</code></pre></div>
-<p>The file is <code>{ library, symbols, constants, types, omitted }</code>:</p>
-<div class="tablewrap"><table><thead><tr><th>Key</th><th>Holds</th></tr></thead><tbody><tr><td><code>library</code></td><td>the <code>--library</code> path, else <code>null</code></td></tr><tr><td><code>symbols</code></td><td><code>{ name: spec }</code>: <code>{ args, returns }</code> for a function, <code>{ type, readonly? }</code> for a variable</td></tr><tr><td><code>constants</code></td><td>the values of constants that have no symbol (<code>static const int N = 5</code>), to be JS constants</td></tr><tr><td><code>types</code></td><td>the names of the structs and unions that have a size: pass the classes of those names as <code>dlopen(specs.library, specs.symbols, { pt })</code> and a <code>"struct pt *"</code> in <code>symbols</code> is a pointer typed by the class <code>pt</code> (<a href="struct.html#naming-a-class-types">naming a class</a>)</td></tr><tr><td><code>omitted</code></td><td><code>{ name, reason }</code> for everything that has no spec</td></tr></tbody></table></div>
+<p>The file is <code>{ library, symbols, types, omitted }</code>:</p>
+<div class="tablewrap"><table><thead><tr><th>Key</th><th>Holds</th></tr></thead><tbody><tr><td><code>library</code></td><td>the <code>--library</code> path, else <code>null</code></td></tr><tr><td><code>symbols</code></td><td><code>{ name: spec }</code>: <code>{ args, returns }</code> for a function, <code>{ type, readonly? }</code> for a variable, <code>{ value }</code> for a constant that has no symbol (<code>static const int N = 5</code>, a <code>#define</code>), <code>{ enum, type }</code> for an enum with a tag</td></tr><tr><td><code>types</code></td><td>the names of the structs and unions that have a size, and of their typedefs: pass the classes of those names as <code>dlopen(specs.library, specs.symbols, { pt, point_t })</code> and a <code>"struct pt *"</code> or <code>"point_t *"</code> in <code>symbols</code> is a pointer typed by the class of that name (<a href="struct.html#naming-a-class-types">naming a class</a>)</td></tr><tr><td><code>omitted</code></td><td><code>{ name, reason }</code> for everything that has no spec</td></tr></tbody></table></div>
 <p>From the IR entry to the spec:</p>
-<div class="tablewrap"><table><thead><tr><th>IR</th><th>Spec</th></tr></thead><tbody><tr><td><code>args: ["dx: f64"]</code></td><td><code>args: ["f64"]</code>, the names dropped</td></tr><tr><td><code>"struct vec3"</code></td><td>the member types from <code>byValue</code>: <code>["f32", "f32", "f32"]</code></td></tr><tr><td><code>type: "int[3][2]"</code></td><td>nested <a href="types.html#array-types">array types</a>: <code>{ array: { array: "i32", length: 2 }, length: 3 }</code></td></tr><tr><td><code>const: true</code></td><td><code>readonly: true</code></td></tr><tr><td><code>value</code> on a constant</td><td>not a symbol: goes to <code>constants</code></td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>IR</th><th>Spec</th></tr></thead><tbody><tr><td><code>args: ["dx: f64"]</code></td><td><code>args: ["f64"]</code>, the names dropped</td></tr><tr><td><code>"struct vec3"</code></td><td>the member types from <code>byValue</code>: <code>["f32", "f32", "f32"]</code></td></tr><tr><td><code>type: "int[3][2]"</code></td><td>nested <a href="types.html#array-types">array types</a>: <code>{ array: { array: "i32", length: 2 }, length: 3 }</code></td></tr><tr><td><code>const: true</code></td><td><code>readonly: true</code></td></tr><tr><td><code>value</code> on a constant</td><td><code>{ value }</code></td></tr></tbody></table></div>
 <p>Left out, with the reason in <code>omitted</code>:</p>
 <ul>
 <li>what the IR already <code>skipped</code> (unions and unplaceable structs by value);</li>
@@ -802,10 +802,10 @@ and constructors are not part of a spec: use the generated classes);</li>
 <ul>
 <li>Run the module with <code>qjsm</code>, with <code>ffi</code> on <code>QUICKJS_MODULE_PATH</code>, and import
 it: <code>import * as cairo from './lib/bindings/cairo.js'</code>.</li>
-<li>Ready-made bindings are in <code>lib/bindings/</code> (cairo, SDL2, freetype, libcurl, libusb,
-libarchive, zlib); <code>examples/</code> and <code>tests/test-cairo.js</code> use them. They are
-output of an earlier version of the generator, so regenerate them with a
-current <code>ffi</code> module before depending on newer features.</li>
+<li>Ready-made bindings are in <code>lib/bindings/</code> (cairo, SDL2, freetype, glfw, libcurl, libusb,
+libarchive, zlib); <code>examples/</code> and <code>tests/test-cairo.js</code> use them. Each
+file's banner has the command that regenerates it. <code>zlib-extras.js</code>
+re-exports <code>zlib.js</code> and adds zlib's macros (<code>deflateInit()</code>, ...).</li>
 <li>Installed, the tools live in <code>share/qjs-ffi/tools</code> and <code>bin/</code> has
 <code>qjs-ffi-genbindings</code> and <code>qjs-ffi-genstructs</code> wrappers: <code>qjsm</code> resolves a
 script's imports against the path it is run as, not a symlink's target.</li>
@@ -842,8 +842,9 @@ functions and methods (<code>tests/cxx/cxxwrap.*</code>).</li>
 C++ classes of the default output are the same code; what differs:</p>
 <ul>
 <li>it needs <code>--library</code>: bun:ffi has no <code>RTLD_DEFAULT</code>, so a symbol's address
-is the <code>.ptr</code> of a one-symbol <code>dlopen()</code>. <code>--finalize</code> and <code>--class-types</code>
-are refused (they need <code>calloc</code>/<code>free</code> lookup and a constructor as a type).</li>
+is the <code>.ptr</code> of a one-symbol <code>dlopen()</code>; <code>--finalize</code> looks up libc's
+<code>calloc</code> and <code>free</code> through the library the same way. <code>--class-types</code> is
+refused (it needs a constructor as a type).</li>
 <li>every typed pointer (<code>"struct pt *"</code>) is <code>"pointer"</code>; a function returning a
 pointer to a generated class gives an instance of that class (<code>Class.at()</code>),
 and an instance is passed back as a pointer argument as it is.</li>
@@ -862,8 +863,8 @@ under bun and through the default one under qjsm and compares the output.</p>
 <p>It is the bun output on top of a small prelude at the top of the module that
 supplies <code>CFunction</code>, <code>toArrayBuffer</code>, <code>ptr</code> and <code>CString</code> through
 <code>Deno.UnsafeFnPointer</code> and <code>Deno.UnsafePointerView</code>. The same rules as
-<a href="#bun">Bun</a> apply (<code>--library</code> needed, <code>--finalize</code> and <code>--class-types</code>
-refused, typed pointers are <code>"pointer"</code> and come back as Numbers), except:</p>
+<a href="#bun">Bun</a> apply (<code>--library</code> needed, <code>--class-types</code> refused, typed
+pointers are <code>"pointer"</code> and come back as Numbers), except:</p>
 <ul>
 <li>a symbol's address is the value of a <code>{ type: "pointer" }</code> static of a
 one-symbol <code>Deno.dlopen()</code>, one per function, so loading a module costs
@@ -882,8 +883,8 @@ silences it):</p>
 <span class="t-id">node</span> <span class="t-id">run-it.mjs</span></code></pre></div>
 <p>Again the bun output on top of a prelude (<code>CFunction</code>, <code>toArrayBuffer</code>, <code>ptr</code>,
 <code>CString</code>, here over <code>DynamicLibrary.getFunction()</code>), with the rules of
-<a href="#bun">Bun</a> (<code>--library</code> needed, <code>--finalize</code> and <code>--class-types</code> refused,
-typed pointers are <code>"pointer"</code> and come back as Numbers) and these differences:</p>
+<a href="#bun">Bun</a> (<code>--library</code> needed, <code>--class-types</code> refused, typed pointers are
+<code>"pointer"</code> and come back as Numbers) and these differences:</p>
 <ul>
 <li><code>node:ffi</code> calls only a function it looked up by name, so the module
 remembers the address of every symbol it resolves with its name. A virtual

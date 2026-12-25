@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CXXFunction (proof of concept) — qjs-ffi</title>
+<meta name="description" content="qjs-ffi — Call any C library from QuickJS. libffi and dlopen as a loadable QuickJS module: define C prototypes, call functions, pass callbacks, use ArrayBuffer classes as struct types, plus ready-made bindings for cairo, SDL2, freetype, libcurl and more.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-ffi" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="mark">ƛ</span> <span class="brand-name">qjs-ffi</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html" aria-current="true"><span class="sibmark">ƛ</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">🗲</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">∪</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">🖌</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">⏿</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html"><span class="sibmark">🎘</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+      <li><a href="../../js-engines/index.html"><span class="sibmark">⛭</span> <b>js-engines</b><small>Run unmodified QuickJS native modules on SpiderMonkey, V8, JavaScriptCore, Bun, Node and Deno.</small></a></li>
+    </ul>
+  </details>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/ffi.html">Overview</a>
+    <a href="../docs/types.html">Types</a>
+    <a href="../docs/c-compiler.html">C compiler</a>
+    <a href="https://github.com/rsenn/qjs-ffi" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html" class="here">CXXFunction</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li><li><a href="generated-vs-handwritten.html">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="cxxfunction-proof-of-concept"><a class="anchor" href="#cxxfunction-proof-of-concept" aria-hidden="true">#</a>CXXFunction (proof of concept)</h1>
+<p><code>CXXFunction</code> is <code>CFunction</code> for a C++ signature with <code>std::string</code> and
+<code>std::string_view</code>, in JavaScript only (<code>lib/ffi/cxx.js</code>). It supports libstdc++
+(the <code>__cxx11</code> ABI) on x86-64 Linux.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-id">dlopen</span>, <span class="t-id">dlsym</span>, <span class="t-type">RTLD_NOW</span> } <span class="t-kw">from</span> <span class="t-str">'ffi'</span>;
+<span class="t-kw">import</span> { <span class="t-type">CXXFunction</span> } <span class="t-kw">from</span> <span class="t-str">'ffi/cxx.js'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">join</span> <span class="t-op">=</span> <span class="t-fn">CXXFunction</span>({ <span class="t-id">ptr</span><span class="t-op">:</span> <span class="t-fn">dlsym</span>(<span class="t-id">lib</span>, <span class="t-str">'join'</span>), <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-str">'const std::string&amp;'</span>, <span class="t-str">'std::string_view'</span>], <span class="t-id">returns</span><span class="t-op">:</span> <span class="t-str">'std::string'</span> });
+
+<span class="t-fn">join</span>(<span class="t-str">'a'</span>, <span class="t-str">'b'</span>); <span class="t-cm">// "ab"</span></code></pre></div>
+<p><code>CXXFunction({ ptr, args, returns, ...rest })</code> takes what <code>CFunction</code> takes; <code>rest</code> goes to it. Only the
+types below are special, any other type is a <code>CFunction</code> type.</p>
+<div class="tablewrap"><table><thead><tr><th><code>args</code> type</th><th>JS value in</th><th>out</th></tr></thead><tbody><tr><td><code>std::string</code>, <code>const std::string&amp;</code>, <code>const std::string*</code></td><td>a string</td><td></td></tr><tr><td><code>std::string&amp;</code>, <code>std::string*</code></td><td>a string, <code>undefined</code> for empty; <code>null</code> for a <code>*</code> passes NULL</td><td>the string after the call</td></tr><tr><td><code>std::string_view</code></td><td>a string</td><td></td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th><code>returns</code> type</th><th>JS value out</th></tr></thead><tbody><tr><td><code>std::string</code>, <code>std::string_view</code></td><td>a string</td></tr><tr><td><code>const std::string&amp;</code>, <code>std::string&amp;</code>, <code>const std::string*</code>, <code>std::string*</code></td><td>a string, copied; <code>null</code> for NULL</td></tr></tbody></table></div>
+<p>A call returns the result first, then every output argument in order: one value comes as itself, several as
+an array (<code>[status, head, tail]</code>). Strings are UTF-8 and the length is in bytes.</p>
+<h2 id="an-owned-string"><a class="anchor" href="#an-owned-string" aria-hidden="true">#</a>An owned string</h2>
+<p><code>string</code> (<code>lib/ffi/cxx/string.js</code>) is a <code>std::string</code> that JS owns. <code>CXXFunction</code> passes its buffer as it is for
+<code>std::string&amp;</code>, <code>std::string*</code> and <code>const std::string&amp;</code>, so the callee changes it in place and the changes stay;
+such an argument is not returned as an output.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-id">string</span> } <span class="t-kw">from</span> <span class="t-str">'ffi/cxx/string.js'</span>;
+
+<span class="t-kw">const</span> <span class="t-id">s</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">string</span>(<span class="t-str">'hey'</span>);
+<span class="t-fn">shout</span>(<span class="t-id">s</span>);        <span class="t-cm">// std::string&amp; shout: appends "!!!"</span>
+<span class="t-id">s</span>.<span class="t-prop">value</span>;         <span class="t-cm">// "hey!!!"</span>
+<span class="t-id">s</span>.<span class="t-prop">length</span>;        <span class="t-cm">// 6, in bytes</span>
+<span class="t-id">s</span>.<span class="t-prop">value</span> <span class="t-op">=</span> <span class="t-str">''</span>;    <span class="t-cm">// assigning replaces the contents</span>
+<span class="t-id">s</span>.<span class="t-kw">delete</span>();      <span class="t-cm">// also s[Symbol.dispose](); a string nobody deleted is freed when collected</span></code></pre></div>
+<p><code>tests/test-cxx-string.js</code> is a commented demo.</p>
+<h2 id="how"><a class="anchor" href="#how" aria-hidden="true">#</a>How</h2>
+<p>A <code>std::string</code> is 32 bytes: the data pointer, the length, then a union of the capacity and an inline buffer.
+The Itanium ABI passes it by pointer and returns it through a hidden pointer, the first argument.</p>
+<ul>
+<li>An argument is built in a buffer of ours, with its data from <code>operator new</code> (so the callee can grow it) and a
+capacity of at least 15, which libstdc++ relies on. It is freed after the call.</li>
+<li>A returned <code>std::string</code> is built by the callee in a buffer we pass first (<code>x8</code> on aarch64, not supported),
+read, then freed.</li>
+<li>A <code>std::string_view</code> is two words, passed by value as the struct <code>['u64', 'pointer']</code>.</li>
+</ul>
+<h2 id="not-yet"><a class="anchor" href="#not-yet" aria-hidden="true">#</a>Not yet</h2>
+<p>libc++ and the old ABI, aarch64, <code>std::vector</code> and other types, bun/deno/node. See <code>tests/test-cxx.js</code> and
+<code>tests/cxx/cxxstring.cpp</code>.</p></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-ffi/blob/main/doc/cxx.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#an-owned-string">An owned string</a></li><li class="lvl2"><a href="#how">How</a></li><li class="lvl2"><a href="#not-yet">Not yet</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-ffi — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generated bindings against hand-written bindings — qjs-ffi</title>
+<meta name="description" content="qjs-ffi — Call any C library from QuickJS. libffi and dlopen as a loadable QuickJS module: define C prototypes, call functions, pass callbacks, use ArrayBuffer classes as struct types, plus ready-made bindings for cairo, SDL2, freetype, libcurl and more.">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body class="has-sidebar" data-site="qjs-ffi" data-root="../">
+<header class="topbar">
+  <a class="brand" href="../index.html"><span class="mark">ƛ</span> <span class="brand-name">qjs-ffi</span></a>
+  <details class="siblings">
+    <summary>qjs-*</summary>
+    <ul>
+      <li><a href="../../qjs-ffi/index.html" aria-current="true"><span class="sibmark">ƛ</span> <b>qjs-ffi</b><small>Call any C library from QuickJS</small></a></li>
+      <li><a href="../../qjs-lws/index.html"><span class="sibmark">🗲</span> <b>qjs-lws</b><small>libwebsockets bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-modules/index.html"><span class="sibmark">∪</span> <b>qjs-modules</b><small>The standard library QuickJS deserves</small></a></li>
+      <li><a href="../../qjs-nanovg/index.html"><span class="sibmark">🖌</span> <b>qjs-nanovg</b><small>Canvas-style 2D vector graphics for QuickJS</small></a></li>
+      <li><a href="../../qjs-opencv/index.html"><span class="sibmark">⏿</span> <b>qjs-opencv</b><small>OpenCV bindings for QuickJS</small></a></li>
+      <li><a href="../../qjs-ort/index.html"><span class="sibmark">∿</span> <b>qjs-ort</b><small>ONNX Runtime for QuickJS</small></a></li>
+      <li><a href="../../qjs-sound/index.html"><span class="sibmark">🎘</span> <b>qjs-sound</b><small>Web Audio and audio libraries for QuickJS</small></a></li>
+      <li><a href="../../js-engines/index.html"><span class="sibmark">⛭</span> <b>js-engines</b><small>Run unmodified QuickJS native modules on SpiderMonkey, V8, JavaScriptCore, Bun, Node and Deno.</small></a></li>
+    </ul>
+  </details>
+  <nav class="topnav">
+    <a href="../getting-started.html">Get started</a>
+    <a href="../docs/ffi.html">Overview</a>
+    <a href="../docs/types.html">Types</a>
+    <a href="../docs/c-compiler.html">C compiler</a>
+    <a href="https://github.com/rsenn/qjs-ffi" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
+</header>
+<div class="layout">
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html">CXXFunction</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li><li><a href="generated-vs-handwritten.html" class="here">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<main class="doc">
+<article><h1 id="generated-bindings-against-hand-written-bindings"><a class="anchor" href="#generated-bindings-against-hand-written-bindings" aria-hidden="true">#</a>Generated bindings against hand-written bindings</h1>
+<p>Could a binding made by <a href="gen-bindings.html"><code>qjs-ffi-genbindings</code></a> replace the
+hand-written native module for the same library? This page assesses every
+library bound in the qjs-* projects: what a generated binding would cover, what
+it would not, how its API would differ, and what stands in the way.</p>
+<ul>
+<li><a href="#summary">Summary</a></li>
+<li><a href="#method">Method</a></li>
+<li><a href="#what-a-generated-binding-is">What a generated binding is</a></li>
+<li><a href="#general-disadvantages">General disadvantages</a></li>
+<li><a href="#library-by-library">Library by library</a></li>
+<li><a href="#problems-found-in-the-generator">Problems found in the generator</a></li>
+<li><a href="#recommended-strategy">Recommended strategy</a></li>
+<li><a href="#not-assessed">Not assessed</a></li>
+</ul>
+<h2 id="summary"><a class="anchor" href="#summary" aria-hidden="true">#</a>Summary</h2>
+<p>No hand-written binding can be replaced by a generated one <strong>as it is</strong>.
+The two make different things: a generated module is a 1:1 mirror of the C
+declarations (every function, as <code>CFunction</code>, with the C names and C
+conventions); a hand-written module is an API designed for JavaScript (classes,
+exceptions, iterators, Promises, typed arrays, shared conventions between
+modules, a lifetime tied to the garbage collector). The generated module is a
+good <em>foundation</em> for several of them.</p>
+<div class="tablewrap"><table><thead><tr><th>Verdict</th><th>Meaning</th><th>Libraries</th></tr></thead><tbody><tr><td><strong>A</strong> thin wrapper suffices</td><td>the generated module plus a short JS layer (tens of lines) could take over</td><td>libmagic, bcrypt, libsamplerate, rubberband, soundtouch, portmidi</td></tr><tr><td><strong>B</strong> generated as the backend</td><td>the C surface is fully covered, but the JS API (classes, conventions) stays hand-written or becomes a sizeable JS layer</td><td>libarchive, sqlite, postgresql, mysql, libserialport, wasm3, libyaml, GLFW, aubio, libsndfile</td></tr><tr><td><strong>C</strong> not feasible today</td><td>blocked by what the generator or <code>qjs-ffi</code> cannot express</td><td>libwebsockets, nanovg, Dear ImGui, OpenCV, STK, PortAudio (real-time callbacks)</td></tr></tbody></table></div>
+<p>Verdicts are judgements. What they rest on is marked in the tables: <strong>run</strong>
+means a generated module was loaded and called, <strong>gen</strong> means it was generated
+and its declarations and the skipped-function list were read, <strong>read</strong> means
+only the hand-written API was read.</p>
+<h2 id="method"><a class="anchor" href="#method" aria-hidden="true">#</a>Method</h2>
+<p>Done on 2026-10-14/15, on x86_64 Linux, with the distribution's headers and
+shared libraries (the sonames used: libsqlite3.so.0, libarchive.so.13, libglfw.so.3,
+libopencv_*.so.406, libmagic.so.1, libpq.so.5, libyaml-0.so.2, libsndfile.so.1,
+libportaudio.so.2, libportmidi.so.0, libsamplerate.so.0, librubberband.so.2,
+libaubio.so.5, libSoundTouch.so.1, libstk.so, libmysqlclient.so.21) and the bundled
+sources of libwebsockets, nanovg, Dear ImGui, wasm3, libserialport and libbcrypt.</p>
+<ol>
+<li>For each library: `qjs-ffi-genbindings --structs --jsdoc [--follow-includes]
+--library=&lt;soname&gt; &lt;header&gt;<code>(C++ with</code>--c++`). Time, size, number of
+<code>CFunction</code>s, number of skipped functions and the skip reasons were noted.</li>
+<li>Does the module load? A generated module resolves <strong>every</strong> symbol when it
+is imported. When the import failed on a missing symbol, that symbol was
+added to <code>--exclude</code> and the import repeated until it loaded
+(<a href="#general-disadvantages">the count</a> is a measure of header-versus-library
+drift).</li>
+<li>The exported API of each hand-written module was dumped with
+<code>qjs-ffi-describe.sh --flat &lt;module&gt;</code> (classes, members, constants).</li>
+<li>Smoke tests of generated modules: sqlite (open, exec, prepare, step, column,
+finalize, close), libmagic (open, load, file, close), GLFW (version string,
+<code>glfwInit</code>).</li>
+<li>The signatures were classified: callbacks (<code>function</code> arguments),
+out-parameters (<code>T **</code>), pointer and <code>cstring</code> returns, skipped functions.</li>
+</ol>
+<p>The numbers are for this machine and these library versions. Everything can be
+repeated with the commands on this page.</p>
+<h2 id="what-a-generated-binding-is"><a class="anchor" href="#what-a-generated-binding-is" aria-hidden="true">#</a>What a generated binding is</h2>
+<ul>
+<li>One <code>CFunction</code> per C function, named exactly as in C (<code>sqlite3_open</code>), one
+constant per enum value and per literal <code>#define</code> (<code>SQLITE_OK</code>,
+<code>GLFW_PRESS</code>, <code>MAGIC_MIME</code>), optional buffer classes for structs and unions
+(<code>--structs</code>), classes for C++ classes (<code>--c++</code>).</li>
+<li>Plain JavaScript importing <code>ffi</code>; it works unchanged under qjsm, and with
+<code>--target=bun|deno|node</code> under those runtimes. The generator and clang are
+needed only to make it.</li>
+<li>Load cost is small: the 1.1 MB module for libwebsockets loads in 0.03 s
+and 12 MB resident, the hand-written <code>lws</code> in 0.00 s and 8.6 MB;
+sqlite 0.01 s and 7.4 MB against 6.3 MB.</li>
+</ul>
+<p>Measured on sqlite and libmagic, what a call looks like:</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-cm">// generated sqlite</span>
+<span class="t-kw">const</span> <span class="t-id">pdb</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">BigUint64Array</span>(<span class="t-num">1</span>);
+<span class="t-id">s</span>.<span class="t-fn">sqlite3_open</span>(<span class="t-str">':memory:'</span>, <span class="t-id">pdb</span>);              <span class="t-cm">// out-parameter by hand</span>
+<span class="t-kw">const</span> <span class="t-id">db</span> <span class="t-op">=</span> <span class="t-id">pdb</span>[<span class="t-num">0</span>];
+<span class="t-id">s</span>.<span class="t-fn">sqlite3_exec</span>(<span class="t-id">db</span>, <span class="t-str">'create table t(a,b)'</span>, <span class="t-atom">null</span>, <span class="t-atom">null</span>, <span class="t-atom">null</span>);   <span class="t-cm">// returns 0, not an exception</span>
+<span class="t-id">s</span>.<span class="t-fn">sqlite3_column_text</span>(<span class="t-id">st</span>, <span class="t-num">1</span>);                 <span class="t-cm">// 102663029014792: a pointer, not a string</span>
+<span class="t-id">s</span>.<span class="t-fn">sqlite3_finalize</span>(<span class="t-id">st</span>); <span class="t-id">s</span>.<span class="t-fn">sqlite3_close</span>(<span class="t-id">db</span>);  <span class="t-cm">// by hand, nothing frees it on GC</span></code></pre></div>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-cm">// hand-written sqlite: one class, results as rows, errors as exceptions</span>
+<span class="t-kw">const</span> <span class="t-id">db</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">SQLite3</span>(<span class="t-str">':memory:'</span>);
+<span class="t-id">db</span>.<span class="t-fn">exec</span>(<span class="t-str">'create table t(a,b)'</span>);
+<span class="t-kw">for</span>(<span class="t-kw">const</span> <span class="t-id">row</span> <span class="t-kw">of</span> <span class="t-id">db</span>.<span class="t-fn">execute</span>(<span class="t-str">'select * from t'</span>)) ...   <span class="t-cm">// fetchRow / fetchAssoc / numRows</span></code></pre></div>
+<p>A C function returning <code>const char *</code> comes back as a string when its return
+type is <code>char *</code>/<code>const char *</code> (<code>magic_file</code> returned <code>application/x-pie-executable</code>),
+but not when it returns <code>unsigned char *</code> (<code>sqlite3_column_text</code>): there it is a
+number the caller must pass to <code>toString()</code>.</p>
+<h2 id="general-disadvantages"><a class="anchor" href="#general-disadvantages" aria-hidden="true">#</a>General disadvantages</h2>
+<p>These apply to every library, and each is a reason a generated module does not
+obsolete a hand-written one.</p>
+<ol>
+<li><strong>No JavaScript idiom.</strong> Errors are return codes (<code>rc != 0</code>), out-values are
+typed-array out-parameters, handles are numbers or <code>BigInt</code>, enumerations are
+plain constants. No exceptions, iterators, Promises, <code>Symbol.dispose</code>,
+<code>for...of</code>, <code>toJSON</code>, <code>toString</code>.</li>
+<li><strong>No lifetime management.</strong> A C handle (<code>sqlite3 *</code>, <code>struct archive *</code>) is not
+freed by the garbage collector. The hand-written modules put a finalizer on a
+class; a generated C binding has none (<code>--finalize</code> exists for C++ objects made
+with <code>new</code>, not for <code>xxx_open()</code>/<code>xxx_close()</code> pairs). A missed <code>close</code> leaks.</li>
+<li><strong>A struct pointer is only a number</strong> unless <code>--structs</code> wraps it, and those
+classes are plain <code>ArrayBuffer</code> copies of the layout: there is no
+getter on a nested pointer that returns a live object of the right class.</li>
+<li><strong>Callbacks run through <code>JSCallback</code>.</strong> It works for synchronous callbacks
+(<code>sqlite3_exec</code>, GLFW's setters). A callback invoked from another thread
+needs <code>threadsafe: true</code>, which queues the call: C gets <code>0</code> back, so one
+that needs the result (PortAudio's) still wants a hand-written module.
+The generated module also does not keep the callback alive: the caller must.</li>
+<li><strong>All symbols are resolved at import.</strong> A header declares more than the
+library on the machine defines (compile-time options, other platforms,
+other vendors). sqlite3.h: 13 symbols had to be excluded before the module
+would load (<code>sqlite3_win32_set_directory</code>, <code>sqlite3_mutex_held</code>,
+<code>sqlite3_stmt_scanstatus</code>, ...); the MariaDB <code>mysql.h</code> against the MySQL
+<code>libmysqlclient.so.21</code> left more than 80 symbols unresolved, so it never
+loads. The hand-written modules are compiled against one header and one
+library and cannot drift.</li>
+<li><strong>A shared library is required.</strong> <code>dlopen()</code> needs a <code>.so</code>/<code>.dll</code>. Libraries
+vendored and linked statically into the module (<code>third_party/</code> bcrypt,
+wasm3, libserialport; nanovg; the bundled libwebsockets) have none to open.
+A <code>qjsm</code> with closed, statically linked builtins (musl-static, cosmopolitan,
+some Windows and WASI builds; see the <code>remote-targets</code> knowledge) may have no
+<code>dlopen()</code> at all. A native module needs neither.</li>
+<li><strong>Inline and header-only code has no symbol.</strong> A function that is `static
+inline`, a macro, a C++ template or an inline member leaves nothing for
+<code>dlsym()</code>. Only what the library exports can be called.</li>
+<li><strong>No semantics from the header.</strong> Who owns a returned pointer, which argument
+is the length of which buffer, which <code>char *</code> is binary, which return value
+needs <code>free()</code>: the header does not say, and neither does the generated
+module. The hand-written modules encode the answers.</li>
+<li><strong>Header and library must agree, and the bindings must be regenerated</strong> per
+library version; there is no stable JS API of the module itself, it changes
+with the C header.</li>
+<li><strong>Size and noise.</strong> One module exposes the whole header: 790 exports for sqlite,
+a 1.1 MB file for libwebsockets, 354 KB for Dear ImGui. Most of it is never used.</li>
+</ol>
+<p>Advantages that go the other way: complete C coverage (nothing forgotten, nothing
+renamed), no C to write or to debug (no <code>JSValue</code> ownership bugs), a regenerate
+instead of a port when the library grows, and a binding that also runs under
+bun, deno and node.</p>
+<h2 id="library-by-library"><a class="anchor" href="#library-by-library" aria-hidden="true">#</a>Library by library</h2>
+<h3 id="qjs-modules"><a class="anchor" href="#qjs-modules" aria-hidden="true">#</a>qjs-modules</h3>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Hand-written API</th><th>Generated (this machine)</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>libmagic</strong></td><td>class <code>Magic</code>, 14 methods (<code>file</code>, <code>buffer</code>, <code>descriptor</code>, <code>load</code>, <code>check</code>, <code>compile</code>, <code>list</code>, <code>getflags</code>/<code>setflags</code>, <code>getparam</code>/<code>setparam</code>, <code>error</code>, <code>errno</code>, <code>version</code>), 44 constants (<code>Magic.MIME</code>, ...)</td><td>18 functions, loads, <strong>run</strong>: <code>magic_open</code>, <code>magic_load</code>, <code>magic_file</code> → <code>application/x-pie-executable</code>; flags such as <code>MAGIC_MIME_TYPE</code> present as constants</td><td><strong>A</strong>. Same surface. The wrapper would be a <code>Magic</code> class holding the handle, a finalizer (<code>magic_close</code>) and turning <code>magic_error()</code> into exceptions</td></tr><tr><td><strong>bcrypt</strong></td><td><code>hash</code>, <code>genSalt</code>, <code>compare</code>, <code>HASHSIZE</code>, <code>SALTSIZE</code></td><td>3 functions (<code>bcrypt_gensalt</code>, <code>bcrypt_hashpw</code>, <code>bcrypt_checkpw</code>), <strong>gen</strong></td><td><strong>A</strong> in API terms (the wrapper allocates the <code>BCRYPT_HASHSIZE</code> output buffer and returns a string), but libbcrypt is vendored statically: no <code>.so</code> to <code>dlopen()</code></td></tr><tr><td><strong>libarchive</strong></td><td><code>Archive</code> (21 members: <code>open</code>, <code>next</code>, <code>read</code>, <code>write</code>, <code>extract</code>, <code>seek</code>, <code>skip</code>, <code>filters</code>, <code>format</code>, <code>compression</code>, <code>fileCount</code>, ...), <code>ArchiveEntry</code> (30 properties: <code>pathname</code>, <code>size</code>, <code>mtime</code>, <code>mode</code>, <code>uid</code>/<code>gid</code>, <code>filetype</code>, <code>symlink</code>, ...), <code>ArchiveMatch</code> (<code>include</code>, <code>exclude</code>)</td><td>421 functions (<code>archive.h</code> + <code>archive_entry.h</code>), loads, 7 take callbacks (the open/read/write/close client callbacks), <strong>gen</strong></td><td><strong>B</strong>. Complete coverage, but <code>ArchiveEntry</code> as a property bag, iteration with <code>next()</code> and reading from a JS stream or buffer are the value of the hand-written module. <code>qjs-ffi</code> already ships <code>lib/bindings/libarchive.js</code> as a low-level companion</td></tr><tr><td><strong>sqlite</strong></td><td><code>SQLite3</code> (34 members), <code>SQLite3Result</code> (<code>fetchRow</code>, <code>fetchAssoc</code>, <code>fetchField(s)</code>, <code>numRows</code>, <code>numFields</code>, <code>eof</code>, <code>reset</code>), <code>SQLite3Error</code>; constants <code>OPEN_*</code>, <code>INTEGER</code>/<code>FLOAT</code>/<code>TEXT</code>/<code>BLOB</code>/<code>NULL</code>, <code>RESULT_OBJECT</code>/<code>RESULT_STRING</code></td><td>278 functions, 790 exports with structs; loads only after excluding 13; 44 take callbacks, 21 out-parameters; <strong>run</strong>: open, exec, prepare, step, column, finalize, close all work</td><td><strong>B</strong>. The pointer-returning <code>sqlite3_column_text</code>, manual finalization and return codes make the raw module unpleasant; the hand-written one shares its shape with <code>pgsql</code> and <code>mysql</code> (see next rows)</td></tr><tr><td><strong>postgresql</strong></td><td><code>PGconn</code> (31 members: <code>execute</code>, <code>query</code>, <code>escapeString</code>/<code>escapeLiteral</code>/<code>escapeIdentifier</code>/<code>escapeBytea</code>, <code>connect</code>, <code>fd</code>, <code>nonblocking</code>, <code>insertId</code>, ...), <code>PGresult</code> (the same fetch methods as sqlite), <code>PGerror</code>; constants <code>RESULT_OBJECT</code>/<code>RESULT_STRING</code>/<code>RESULT_TBLNAM</code></td><td>165 functions, 235 exports, loads without exclusions, <strong>gen</strong></td><td><strong>B</strong></td></tr><tr><td><strong>mysql</strong></td><td><code>MySQL</code>, <code>MySQLResult</code>, <code>MySQLError</code> (same API shape as the two above)</td><td>header from MariaDB (<code>/usr/include/mariadb/mysql.h</code>), library <code>libmysqlclient.so.21</code> (Oracle MySQL): more than 80 declared symbols missing, the module never loads</td><td><strong>B</strong>, and blocked here by the header/library mismatch</td></tr><tr><td><em>common to the three databases</em></td><td>one uniform API: <code>execute()</code>, <code>fetchRow()</code>/<code>fetchAssoc()</code>, <code>numRows()</code>, <code>escapeString()</code>, <code>RESULT_OBJECT</code>/<code>RESULT_STRING</code>, the same three error classes. A script can switch the database by changing one <code>import</code></td><td>three unrelated C APIs (<code>sqlite3_*</code>, <code>PQ*</code>, <code>mysql_*</code>) with different handles, error models and result access</td><td>the point of the hand-written trio is the <strong>shared API</strong>. The generator cannot make that; a generated module is only the backend of the JS layer</td></tr><tr><td><strong>libserialport</strong></td><td>Web Serial API: <code>Serial.getPorts()</code>, <code>Serial.requestPort()</code>, <code>SerialPort</code> (15 members: <code>open</code>, <code>close</code>, <code>read</code>, <code>write</code>, <code>drain</code>, <code>flush</code>, <code>getSignals</code>, <code>setSignals</code>, <code>getInfo</code>, ...)</td><td>79 functions, loads (static copy of the library, no <code>.so</code> given), <strong>gen</strong></td><td><strong>B</strong>. The hand-written API follows a W3C interface so code written for browsers and Node runs unchanged. The C API (<code>sp_*</code>) is the backend</td></tr><tr><td><strong>wasm3</strong></td><td>the W3C WebAssembly JS API: <code>Module</code>, <code>Instance</code>, <code>validate</code>, <code>Memory</code> (<code>buffer</code>, <code>grow</code>), <code>Table</code>, <code>Global</code>, <code>RuntimeError</code>/<code>CompileError</code>/<code>LinkError</code>; <code>backend</code> = <code>"wasm3"</code></td><td>75 functions (<code>m3_*</code>), 5 take callbacks, 37 return <code>cstring</code>, <strong>gen</strong></td><td><strong>B</strong>. Same reasoning: the point is the standard API on top of a runtime that does not have one. Linked statically</td></tr><tr><td><strong>libyaml</strong></td><td><code>write()</code></td><td>48 functions (the event-based parser and emitter, structs by pointer), loads, <strong>gen</strong></td><td><strong>B</strong>. libyaml hands out events; turning events into JS values and back is the hand-written work, and a generated binding does none of it</td></tr></tbody></table></div>
+<p>The pure-JavaScript-semantics native modules (<code>deep</code>, <code>inspect</code>, <code>json</code>, <code>bjson</code>, <code>blob</code>,
+<code>list</code>, <code>predicate</code>, <code>queue</code>, <code>repeater</code>, <code>stream</code>, <code>sockets</code>, <code>mmap</code>, <code>xml</code>, <code>lexer</code>, ...)
+wrap no external library and are out of scope.</p>
+<h3 id="qjs-lws"><a class="anchor" href="#qjs-lws" aria-hidden="true">#</a>qjs-lws</h3>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Hand-written API</th><th>Generated</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>libwebsockets</strong></td><td><code>LWSContext</code>, <code>LWSVhost</code>, <code>LWSSocket</code>, <code>LWSSockAddr46</code>, <code>LWSSPA</code>, <code>X509Certificate</code>, 20 functions, 246 constants, plus JavaScript modules in <code>lib/</code> (for example <code>fetch()</code>) on top</td><td>with <code>--follow-includes</code>: 1175 functions, 264 classes, 1.1 MB, 4.2 s; 150 out-parameters, 62 callbacks. <strong>Does not load</strong>: <code>lws_xos</code> is both a struct and a function, and the module defines both (<a href="#problems-found-in-the-generator">problem 1</a>). 2 functions skipped (a union by value)</td><td><strong>C</strong>. libwebsockets is driven by one protocol callback with a reason code, per-connection user data and "writable" scheduling, called from its own service loop. That needs the QuickJS event loop integration, per-session memory the hand-written module owns and callbacks that may not run on a foreign thread. Not expressible with <code>JSCallback</code></td></tr></tbody></table></div>
+<h3 id="qjs-glfw-qjs-nanovg-qjs-imgui"><a class="anchor" href="#qjs-glfw-qjs-nanovg-qjs-imgui" aria-hidden="true">#</a>qjs-glfw, qjs-nanovg, qjs-imgui</h3>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Hand-written API</th><th>Generated</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>GLFW</strong></td><td>9 classes (<code>Window</code> with 51 members, <code>Monitor</code>, <code>VideoMode</code>, <code>GammaRamp</code>, <code>Position</code>, <code>Size</code>, <code>Scale</code>, <code>WorkArea</code>, <code>Image</code>), 30 functions, 218 constants; callbacks as <code>Window</code> properties</td><td>116 functions + 295 constants, 21 take callbacks, loads without exclusions, <strong>run</strong>: <code>glfwGetVersionString()</code> → <code>3.3.10 X11 GLX EGL OSMesa clock_gettime evdev shared</code>, <code>glfwInit()</code> → 1</td><td><strong>B</strong>. Everything is reachable; the <code>Window</code> class (with its callbacks as properties, <code>userPointer</code>, getters that return <code>{width, height}</code> instead of two out-parameters) is what a user wants. Callbacks run on the thread that calls <code>glfwPollEvents</code>, so <code>JSCallback</code> is workable here</td></tr><tr><td><strong>nanovg</strong></td><td>20 functions, 51 constants (colors and paints as JS values)</td><td>87 functions, <strong>17 skipped</strong>: all of <code>nvgRGB</code>, <code>nvgRGBA</code>, <code>nvgHSL</code>, ... (return <code>NVGcolor</code> by value: "a member is an anonymous struct or union") and <code>nvgFillColor</code>, <code>nvgStrokeColor</code>, <code>nvgFillPaint</code>, <code>nvgLinearGradient</code>, <code>nvgBoxGradient</code>, <code>nvgRadialGradient</code>, <code>nvgImagePattern</code> (<code>NVGpaint</code> by value: "size 76 where libffi computes 80")</td><td><strong>C</strong>. The skipped functions are the core of the API: colours and fills cannot be set. The static library is also built into the module</td></tr><tr><td><strong>Dear ImGui</strong></td><td>308 functions (the <code>ImGui::</code> widgets), 2 values</td><td><code>--c++</code>: 595 functions, 35 classes, 354 KB, 32 skipped (<code>ImVec2</code>/<code>ImVec4</code> by value in several calls: "unrecognized C type", <code>operator[]</code>, <code>operator new</code>)</td><td><strong>C</strong>. Immediate-mode code calls <code>ImGui::Button("x")</code> and leaves the rest to defaults; a C++ default argument has no symbol, so a generated <code>Button</code> would need every argument (not tested). <code>ImVec2</code> by value is not bound, varargs (<code>Text(fmt, ...)</code>) are skipped, and the renderer backends (<code>imgui_impl_*</code>) are separate sources</td></tr></tbody></table></div>
+<h3 id="qjs-opencv"><a class="anchor" href="#qjs-opencv" aria-hidden="true">#</a>qjs-opencv</h3>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Hand-written API</th><th>Generated</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>OpenCV</strong></td><td>344 functions (<code>GaussianBlur</code>, <code>resize</code>, <code>Canny</code>, <code>HoughLines</code>, feature detectors, background subtractors, ...), 44 classes (<code>Mat</code>, <code>Point</code>, <code>Rect</code>, <code>Size</code>, <code>KeyPoint</code>, <code>FileStorage</code>, typed vectors such as <code>PointVector</code>), 850 constants</td><td><code>core/mat.hpp</code> alone: 325 functions, 19 classes, 13 s, 137 functions skipped plus 25 operators; <code>imgproc.hpp</code>: 69 skipped, <strong>and <code>cv::GaussianBlur</code> and <code>cv::resize</code> are among them</strong> (<code>parameter ksize: unrecognized C type "cv::Size_&lt;int&gt;"</code>); <code>getGaussianKernel</code> returns <code>Mat</code> by value ("unrecognized C type")</td><td><strong>C</strong>. OpenCV's API is built on templates (<code>Size_&lt;int&gt;</code>, <code>Point_&lt;T&gt;</code>, <code>Rect_&lt;T&gt;</code>), <code>InputArray</code>/<code>OutputArray</code> proxies that convert implicitly from <code>Mat</code>, <code>vector</code>, scalar and <code>Matx</code>, overloads, default arguments, operator overloading and inline members. None of those has a symbol or a C ABI form a generic FFI can call</td></tr></tbody></table></div>
+<h3 id="qjs-sound"><a class="anchor" href="#qjs-sound" aria-hidden="true">#</a>qjs-sound</h3>
+<div class="tablewrap"><table><thead><tr><th>Library</th><th>Hand-written API</th><th>Generated</th><th>Verdict</th></tr></thead><tbody><tr><td><strong>libsamplerate</strong></td><td><code>SampleRateConverter</code> + 5 <code>SRC_*</code> constants</td><td>20 functions, loads, 1 callback (<code>src_callback_new</code>), <strong>gen</strong></td><td><strong>A</strong>. Convert <code>Float32Array</code>s through <code>src_process</code>; the class holds the <code>SRC_STATE *</code></td></tr><tr><td><strong>rubberband</strong></td><td>one factory function + 27 constants</td><td>31 functions (C API <code>rubberband-c.h</code>), loads, <strong>gen</strong></td><td><strong>A</strong></td></tr><tr><td><strong>SoundTouch</strong></td><td>one class function, 9 values</td><td><code>--c++</code>: 19 functions, 2 classes, 4.1 s, <strong>gen</strong>. The distribution also has the C API <code>libSoundTouchDll</code></td><td><strong>A</strong> (C++ methods through <code>--c++</code>)</td></tr><tr><td><strong>portmidi</strong></td><td>9 functions + 33 constants</td><td>21 functions, loads with the right soname (<code>libportmidi.so.0</code>), 2 callbacks, <strong>gen</strong></td><td><strong>A</strong>. Polling API; no foreign-thread callback is needed</td></tr><tr><td><strong>libsndfile</strong></td><td>one function (a file/handle class) + 78 constants</td><td>40 functions, loads, <strong>gen</strong>. <code>SF_INFO</code> is a struct filled in by <code>sf_open</code>; <code>sf_command</code> is variadic</td><td><strong>B</strong>. Reading into <code>Float32Array</code>s and the <code>SF_INFO</code> handling are what the wrapper does. Variadic functions are bound (<code>test-gen-bindings-variadic.js</code>) but each call must list the types</td></tr><tr><td><strong>aubio</strong></td><td><code>AubioOnset</code> (18 members), <code>AubioNotes</code>, <code>AubioPitch</code>: only the detectors used</td><td>295 functions with <code>--follow-includes</code> (the umbrella header <code>aubio.h</code> has none itself and yields "no bindable functions found" without it)</td><td><strong>B</strong>. The generated module has far more than the three classes, and little of the object-style <code>new_aubio_onset</code>/<code>del_aubio_onset</code> lifetime is automatic</td></tr><tr><td><strong>PortAudio</strong></td><td>10 functions + 39 constants (a wrapper around the stream callback)</td><td>36 functions, loads, <strong>gen</strong></td><td><strong>C</strong> for streaming: <code>Pa_OpenStream</code> takes a callback that runs on the real-time audio thread. Calling QuickJS from there is unsafe, and a <code>threadsafe</code> <code>JSCallback</code> only queues the call (C gets <code>0</code> back), which a stream callback cannot use. Blocking read/write streams (<code>Pa_ReadStream</code>/<code>Pa_WriteStream</code>) would work</td></tr><tr><td><strong>STK</strong></td><td>61 functions, 11 classes (own synthesis voices such as <code>Tr909BassDrum</code>, <code>RtWvOut</code>)</td><td><code>--c++</code>: 37 functions, 6 classes from three headers in 20.9 s, 11 skipped (<code>std::string</code>, operators). STK is mostly header-only, so most of its classes have no exported symbol</td><td><strong>C</strong>. Header-only C++ code cannot be called by symbol, and the hand-written voices are not STK classes</td></tr><tr><td><strong>labsound</strong>, <strong>sndobj</strong></td><td>18 classes (labsound), 11 functions (sndobj)</td><td>not generated (no installed library or headers on this machine)</td><td>not assessed</td></tr><tr><td><strong>qjs-rgfw</strong></td><td>a single-header library (<code>RGFW.h</code>) compiled into the module</td><td>not generated (header not installed)</td><td><strong>C</strong> by construction: a single-header library has no shared library and its functions are <code>static</code>/inline</td></tr></tbody></table></div>
+<h2 id="problems-found-in-the-generator"><a class="anchor" href="#problems-found-in-the-generator" aria-hidden="true">#</a>Problems found in the generator</h2>
+<p>These are what stood between the generator and the hand-written modules. They are
+facts from the runs above; the project <code>TODO.md</code> is the place for the work.</p>
+<ol>
+<li><strong>Fixed 2026-10-15: the class is renamed <code>_t</code>.</strong> <strong>Struct tag and function with the same name break <code>--structs</code>.</strong> libwebsockets
+has <code>struct lws_xos</code> and <code>lws_xos()</code>; the module declares `export class
+lws_xos<code>and</code>export const lws_xos<code>and fails with</code>invalid redefinition of
+global identifier`. The two live in different C namespaces, so this is
+common (<code>stat</code>, <code>timeval</code>-style names). The generator needs a rule (suffix the
+class, e.g. <code>lws_xos_t</code>/<code>struct_lws_xos</code>), and <code>--namespace</code> already refuses
+to write anything when stripping a prefix collides (<code>cv::EMD</code>).</li>
+<li><strong>Fixed 2026-10-15 for unions with one layout (all 17 nanovg functions bind).</strong> <strong>A struct by value with an anonymous union, or a layout libffi computes
+differently, makes the function unbindable.</strong> nanovg: <code>NVGcolor</code> (an anonymous
+union of <code>float rgba[4]</code> and <code>struct{r,g,b,a}</code>) and <code>NVGpaint</code> (76 bytes against
+80). These are exactly the argument and return types of the common calls.</li>
+<li><strong>Fixed 2026-10-15: a missing symbol is a throwing stub (all targets; node untested here).</strong> <strong>Missing symbols abort the import.</strong> One absent symbol (an <code>#ifdef</code>ed or
+other-platform declaration) makes the whole module unusable. Resolving lazily
+(on first call, or <code>sym ? CFunction : throwing stub</code>) or taking a
+<code>--check-symbols</code> list from the library would remove the manual <code>--exclude</code>
+loop (13 times for sqlite, impossible for the MariaDB header on a MySQL library).</li>
+<li><strong>Fixed 2026-10-15 for value classes and template instances (type and non-type arguments); <code>std::string</code> and nested instances remain.</strong> <strong>C++ types the generator cannot name.</strong> <code>cv::Size_&lt;int&gt;</code>, <code>ImVec2</code> and <code>UMat</code>
+returned by value, <code>std::string</code>. Template instantiations that are typedef'd
+(<code>typedef Size_&lt;int&gt; Size2i</code>) and small value classes are the most common
+arguments in real C++ APIs. Each unresolved type drops the whole function.</li>
+<li><strong>Fixed 2026-10-15 for literal defaults.</strong> <strong>Default arguments are lost.</strong> A C++ default argument has no symbol; the
+generated call needs every parameter. The AST has the default; the wrapper
+could be emitted with a <code>JS</code> default (<code>size = [0, 0]</code>).</li>
+<li><strong>Fixed 2026-10-15: <code>--cstring=&lt;fn&gt;</code>.</strong> <strong>Return type <code>unsigned char *</code>/<code>const unsigned char *</code> is a number.</strong> Text APIs
+that use it (<code>sqlite3_column_text</code>, many <code>libxml2</code>/<code>libpq</code> functions) need a
+per-function <code>cstring</code> override (<code>--cstring=sqlite3_column_text</code>).</li>
+<li><strong>Fixed 2026-10-15: <code>--handle=&lt;type&gt;:&lt;dtor&gt;</code>.</strong> <strong>No handle finalization for C <code>open</code>/<code>close</code> pairs.</strong> A <code>--handle=sqlite3:sqlite3_close</code>
+mapping (type, destructor) would let the generator attach a finalizer to
+handle-typed returns and out-parameters.</li>
+<li><strong>Fixed 2026-10-15: <code>--owned-return=&lt;fn&gt;[:&lt;dtor&gt;]</code>.</strong> <strong>Ownership annotation.</strong> A <code>--owned-return=&lt;function&gt;</code> / <code>--free=&lt;function&gt;</code> option
+(returned memory freed with <code>free</code>, or by a named destructor) would remove most of
+the leak risk in the C APIs that return heap strings.</li>
+<li><strong>Fixed 2026-10-15: <code>--out=&lt;fn&gt;:&lt;arg&gt;</code>.</strong> <strong>Out-parameters.</strong> <code>T **</code> and <code>int *</code> arguments are the general convention; an
+<code>--out=&lt;function&gt;:&lt;arg&gt;</code> option, or a heuristic by name (<code>out</code>, <code>pp</code>, <code>p*</code>), could
+have the wrapper allocate the cell and return the value, and <code>rc != 0</code> become an
+exception for functions marked as such.</li>
+<li><strong>Cross-compiled targets without <code>dlopen</code>.</strong> A static musl, cosmopolitan or
+closed-builtin qjsm has none; the answer there stays a native module. A mode that
+emits the symbol table for a statically linked <code>qjsm</code> (<code>--emit-specs</code> already
+writes the dlopen specs) could close that gap.</li>
+<li><strong>Fixed 2026-10-15.</strong> <strong>The documentation says macros are not bound.</strong> In these runs literal <code>#define</code>
+constants were: <code>SQLITE_OK</code>, <code>GLFW_PRESS</code>, <code>MAGIC_MIME</code>, <code>SFM_READ</code>,
+<code>LWS_CALLBACK_ESTABLISHED</code>. Expression macros were not (<code>paFloat32</code>, a cast
+expression). Update <code>gen-bindings.md</code> (Limitations) to say what is bound.</li>
+</ol>
+<h2 id="recommended-strategy"><a class="anchor" href="#recommended-strategy" aria-hidden="true">#</a>Recommended strategy</h2>
+<ol>
+<li><p><strong>Keep the hand-written modules.</strong> For every library where the JS API is the
+value (databases, serial, wasm, archive, windowing, networking), the generated
+module cannot take its place.</p></li>
+<li><p><strong>Use the generated module as the backend of a JavaScript layer</strong>, where the
+C surface is the part that goes stale: libmagic, libsamplerate, rubberband,
+SoundTouch, portmidi first. They are the smallest, the C API is simple and the
+callback and threading questions do not arise. Measure against the hand-written
+module's tests before removing any native code.</p></li>
+<li><p><strong>Close the generator gaps in the order of what they unblock:</strong> the name
+collision (libwebsockets loads), lazy symbol resolution (sqlite, mysql), struct
+by value with unions/layout (nanovg), <code>unsigned char *</code> as string (sqlite),
+handle finalizers (almost every C library), then C++ value types and defaults
+(ImGui, OpenCV). After the first three, re-run this assessment: libwebsockets and
+nanovg would move from C to B.</p></li>
+<li><p><strong>Do not target</strong> libwebsockets' service model, PortAudio's real-time callbacks,
+OpenCV's template API, or header-only libraries (STK, RGFW) with generation. They
+need either a thread-safe <code>JSCallback</code>, a hand-written layer or a C shim compiled
+with <code>cc()</code>.</p></li>
+<li><p><strong>Re-run this assessment</strong> after generator changes. The counts here are the
+baseline: sqlite 13 exclusions, nanovg 17 skipped, OpenCV <code>GaussianBlur</code> and
+<code>resize</code> skipped, libwebsockets not loading.</p>
+<p>After the first three fixes (2026-10-15): sqlite imports with no exclusion
+(781 exports); nanovg binds all 87 functions (the by-value layout is checked
+against a compiled fixture, <code>tests/cxx/anonunion.c</code>, not the nanovg library);
+libwebsockets generates with <code>--structs</code> and has no duplicate export
+(<code>lws_xos_t</code>; the shared library is not installed here, so it was not
+loaded). The verdicts are unchanged until the generated modules are run
+against the real libraries.</p>
+<p>With <code>--cstring</code>, <code>--handle</code>, <code>--out</code> and <code>--owned-return</code> (same day) a
+generated sqlite module opens a database, prepares, steps and reads text
+columns from JS with closable handles, without any hand-written code; what
+is still missing against the hand-written <code>sqlite</code> is the class shape,
+iteration and the shared API of the three database modules.</p></li>
+</ol>
+<p>To repeat a run:</p>
+<div class="codeblock" data-lang="sh"><pre><code class="language-sh"><span class="t-id">qjs-ffi-genbindings</span> <span class="t-op">--structs</span> <span class="t-op">--jsdoc</span> <span class="t-op">--library</span>=<span class="t-id">libsqlite3.so.0</span> /<span class="t-id">usr</span>/<span class="t-id">include</span>/<span class="t-id">sqlite3.h</span> <span class="t-op">-o</span> <span class="t-id">sqlite.js</span>
+<span class="t-id">qjs-ffi-describe.sh</span> <span class="t-op">--flat</span> <span class="t-id">sqlite</span>                       <span class="t-cm"># the hand-written module</span>
+<span class="t-id">qjsm</span> <span class="t-op">-e</span> <span class="t-str">"import('./sqlite.js').then(m =&gt; console.log(Object.keys(m).length), e =&gt; console.log(e.message))"</span></code></pre></div>
+<h2 id="not-assessed"><a class="anchor" href="#not-assessed" aria-hidden="true">#</a>Not assessed</h2>
+<ul>
+<li>labsound and sndobj (no library or headers installed here), qjs-rgfw (header
+not installed).</li>
+<li>Behaviour on other platforms (Windows, Android, WASI), where the availability of
+<code>dlopen()</code> and library sonames decides most of it.</li>
+<li>Performance of calls (a <code>CFunction</code> call against a native method call). Only load
+time and resident size were measured.</li>
+<li>The verdicts marked <strong>gen</strong>: loaded or generated, not exercised beyond the lists
+above.</li>
+</ul></article>
+<p class="editlink"><a href="https://github.com/rsenn/qjs-ffi/blob/main/doc/generated-vs-handwritten.md">Edit this page on GitHub →</a></p>
+</main>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#summary">Summary</a></li><li class="lvl2"><a href="#method">Method</a></li><li class="lvl2"><a href="#what-a-generated-binding-is">What a generated binding is</a></li><li class="lvl2"><a href="#general-disadvantages">General disadvantages</a></li><li class="lvl2"><a href="#library-by-library">Library by library</a></li><li class="lvl3"><a href="#qjs-modules">qjs-modules</a></li><li class="lvl3"><a href="#qjs-lws">qjs-lws</a></li><li class="lvl3"><a href="#qjs-glfw-qjs-nanovg-qjs-imgui">qjs-glfw, qjs-nanovg, qjs-imgui</a></li><li class="lvl3"><a href="#qjs-opencv">qjs-opencv</a></li><li class="lvl3"><a href="#qjs-sound">qjs-sound</a></li><li class="lvl2"><a href="#problems-found-in-the-generator">Problems found in the generator</a></li><li class="lvl2"><a href="#recommended-strategy">Recommended strategy</a></li><li class="lvl2"><a href="#not-assessed">Not assessed</a></li></ul></nav>
+</div>
+<footer class="sitefoot">
+  <p>qjs-ffi — MIT. Built from the repo's own markdown by
+     <a href="https://github.com/rsenn/rsenn/tree/main/tools/site">rsenn/rsenn tools/site</a>.</p>
+</footer>
+<script>
+document.addEventListener('click', function (e) {
+  document.querySelectorAll('details.siblings[open]').forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute('open'); });
+});
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') document.querySelectorAll('details.siblings[open]').forEach(function (d) { d.removeAttribute('open'); });
+});
+document.querySelector('.themetoggle').addEventListener('click', function () {
+  var d = document.documentElement;
+  var dark = d.dataset.theme ? d.dataset.theme === 'dark'
+    : matchMedia('(prefers-color-scheme: dark)').matches;
+  d.dataset.theme = dark ? 'light' : 'dark';
+  try { localStorage.setItem('theme', d.dataset.theme); } catch (e) {}
+});
+</script>
+</body>
+</html>

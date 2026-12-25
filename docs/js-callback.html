@@ -36,7 +36,7 @@
   <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
 </header>
 <div class="layout">
-<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html" class="here">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html" class="here">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html">CXXFunction</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li><li><a href="generated-vs-handwritten.html">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
 <main class="doc">
 <article><h1 id="jscallback"><a class="anchor" href="#jscallback" aria-hidden="true">#</a>JSCallback</h1>
 <p><code>JSCallback</code> wraps a JavaScript function as a native function pointer
@@ -61,7 +61,7 @@ value is marshaled back into the native ABI return slot per the declared
 return type.</p>
 <h2 id="constructor"><a class="anchor" href="#constructor" aria-hidden="true">#</a>Constructor</h2>
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-id">cb</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">JSCallback</span>(<span class="t-id">fn</span>, { <span class="t-id">args</span>, <span class="t-id">returns</span> })</code></pre></div>
-<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Required</th><th>Description</th></tr></thead><tbody><tr><td><code>fn</code></td><td>yes</td><td>The JS function to call back into. Must be callable, or a <code>TypeError</code> is thrown.</td></tr><tr><td><code>args</code></td><td>no</td><td>Array of types, names or <code>FFIType</code> numbers (see <a href="#types">Types</a>) declaring the native parameter list, in order. Omit or use <code>[]</code> for a callback that takes no arguments; a value that is not an array is a <code>TypeError</code>. At most 32 arguments; more is a <code>TypeError</code>.</td></tr><tr><td><code>returns</code></td><td>no</td><td>Type name for the value the native return slot expects (see <a href="#types">Types</a>). Defaults to <code>"void"</code>.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Parameter</th><th>Required</th><th>Description</th></tr></thead><tbody><tr><td><code>fn</code></td><td>yes</td><td>The JS function to call back into. Must be callable, or a <code>TypeError</code> is thrown.</td></tr><tr><td><code>args</code></td><td>no</td><td>Array of types, names or <code>FFIType</code> numbers (see <a href="#types">Types</a>) declaring the native parameter list, in order. Omit or use <code>[]</code> for a callback that takes no arguments; a value that is not an array is a <code>TypeError</code>. At most 32 arguments; more is a <code>TypeError</code>.</td></tr><tr><td><code>threadsafe</code></td><td>no</td><td><code>true</code>: C may call from any thread, see <a href="#threadsafe-callbacks">threadsafe callbacks</a>. Default <code>false</code>.</td></tr><tr><td><code>returns</code></td><td>no</td><td>Type name for the value the native return slot expects (see <a href="#types">Types</a>). Defaults to <code>"void"</code>.</td></tr></tbody></table></div>
 <p>Throws if <code>ffi_closure_alloc()</code>/<code>ffi_prep_cif()</code>/<code>ffi_prep_closure_loc()</code>
 fail (e.g. the platform is out of executable closure trampoline memory).</p>
 <p>A <code>JSCallback</code> can be passed itself where a pointer is taken: a <code>CFunction</code>
@@ -69,8 +69,36 @@ argument declared <code>"pointer"</code>, <code>"function"</code> or <code>"T *"
 and <code>cb.ptr</code> are the same there, and a closed callback is a <code>TypeError</code>.
 (<code>toArrayBuffer()</code> wants an address, not a callback.) The
 <code>buffer_length</code> type is not supported in a callback (<code>TypeError</code>).</p>
+<h2 id="threadsafe-callbacks"><a class="anchor" href="#threadsafe-callbacks" aria-hidden="true">#</a>Threadsafe callbacks</h2>
+<p>A callback that C calls from a thread of its own needs <code>threadsafe: true</code>.
+Without it such a call is not run: <code>fn</code> is left alone, C gets <code>0</code>, <code>.dropped</code>
+counts it and the first one prints a warning on stderr.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">const</span> <span class="t-id">cb</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">JSCallback</span>(<span class="t-id">n</span> <span class="t-op">=&gt;</span> <span class="t-id">console</span>.<span class="t-fn">log</span>(<span class="t-id">n</span>), { <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-str">'i32'</span>], <span class="t-id">threadsafe</span><span class="t-op">:</span> <span class="t-atom">true</span> });
+
+<span class="t-id">library</span>.<span class="t-fn">startWorker</span>(<span class="t-id">cb</span>.<span class="t-prop">ptr</span>); <span class="t-cm">// calls cb from its own thread</span>
+
+<span class="t-cm">// ... when the library has stopped calling</span>
+<span class="t-id">cb</span>.<span class="t-fn">close</span>();</code></pre></div>
+<ul>
+<li>A call from a foreign thread is queued and returns at once. <code>fn</code> runs later
+on the JS thread, from the event loop, one call per turn.</li>
+<li>C gets <code>0</code> back, whatever <code>fn</code> returns: declare the function <code>void</code> in C.</li>
+<li>The arguments are copied at the call. A <code>cstring</code> is copied too; any other
+pointer must still be valid when <code>fn</code> runs.</li>
+<li><strong>An open threadsafe callback keeps the event loop alive</strong> (bun's does not).
+<code>close()</code> it, or <code>unref()</code> it, or the script does not end. Calls that arrive
+while it is unref'ed wait for the next <code>ref()</code>.</li>
+<li>A class argument (<code>"Point *"</code>) is a <code>TypeError</code>: what it points to may be
+gone when <code>fn</code> runs.</li>
+<li><code>close()</code> drops the calls still queued. Call it only when C has stopped
+calling.</li>
+<li>What <code>fn</code> throws is in <code>.exception</code> and is reported by the event loop;
+quickjs-ng ends the loop there.</li>
+<li>A call made on the JS thread runs at once, as without the option.</li>
+<li>Not on Windows, Emscripten or WASI: the constructor throws a <code>TypeError</code>.</li>
+</ul>
 <h2 id="properties"><a class="anchor" href="#properties" aria-hidden="true">#</a>Properties</h2>
-<div class="tablewrap"><table><thead><tr><th>Property</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code id="properties--ptr">.ptr</code><a class="member-anchor" href="#properties--ptr" aria-hidden="true">#</a></td><td><code>number</code> | <code>bigint</code> | <code>null</code></td><td>The native function pointer: <code>number</code> (a <code>bigint</code> only above 2^53 - 1), or <code>null</code> after <code>.close()</code> (the trampoline is gone, there is no pointer). Pass this to any C API expecting a callback of the declared signature.</td></tr><tr><td><code id="properties--called">.called</code><a class="member-anchor" href="#properties--called" aria-hidden="true">#</a></td><td><code>number</code></td><td>How many times the trampoline has been invoked by native code so far.</td></tr><tr><td><code id="properties--funcobj">.funcObj</code><a class="member-anchor" href="#properties--funcobj" aria-hidden="true">#</a></td><td><code>Function</code></td><td>The wrapped JS function passed to the constructor.</td></tr><tr><td><code id="properties--exception">.exception</code><a class="member-anchor" href="#properties--exception" aria-hidden="true">#</a></td><td>any</td><td>The exception thrown by the JS function on its most recent invocation, or <code>undefined</code> if it didn't throw. Reset to <code>undefined</code> at the start of each invocation.</td></tr><tr><td><code id="properties--threadsafe">.threadsafe</code><a class="member-anchor" href="#properties--threadsafe" aria-hidden="true">#</a></td><td>boolean</td><td>The <code>threadsafe</code> option as a boolean, <code>false</code> by default. The option is accepted for bun's sake; the callback still runs only when native code calls it on the JS thread.</td></tr></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Property</th><th>Type</th><th>Description</th></tr></thead><tbody><tr><td><code id="properties--ptr">.ptr</code><a class="member-anchor" href="#properties--ptr" aria-hidden="true">#</a></td><td><code>number</code> | <code>bigint</code> | <code>null</code></td><td>The native function pointer: <code>number</code> (a <code>bigint</code> only above 2^53 - 1), or <code>null</code> after <code>.close()</code> (the trampoline is gone, there is no pointer). Pass this to any C API expecting a callback of the declared signature.</td></tr><tr><td><code id="properties--called">.called</code><a class="member-anchor" href="#properties--called" aria-hidden="true">#</a></td><td><code>number</code></td><td>How many times the trampoline has been invoked by native code so far.</td></tr><tr><td><code id="properties--funcobj">.funcObj</code><a class="member-anchor" href="#properties--funcobj" aria-hidden="true">#</a></td><td><code>Function</code></td><td>The wrapped JS function passed to the constructor.</td></tr><tr><td><code id="properties--exception">.exception</code><a class="member-anchor" href="#properties--exception" aria-hidden="true">#</a></td><td>any</td><td>The exception thrown by the JS function on its most recent invocation, or <code>undefined</code> if it didn't throw. Reset to <code>undefined</code> at the start of each invocation.</td></tr><tr><td><code id="properties--dropped">.dropped</code><a class="member-anchor" href="#properties--dropped" aria-hidden="true">#</a></td><td><code>number</code></td><td>Calls from a foreign thread that were not delivered: all of them without <code>threadsafe</code>, else only those lost for lack of memory.</td></tr><tr><td><code id="properties--threadsafe">.threadsafe</code><a class="member-anchor" href="#properties--threadsafe" aria-hidden="true">#</a></td><td>boolean</td><td>The <code>threadsafe</code> option as a boolean, <code>false</code> by default. See <a href="#threadsafe-callbacks">threadsafe callbacks</a>.</td></tr></tbody></table></div>
 <p><code>JSCallback.list</code> is a static getter returning an array snapshot of every
 currently-live <code>JSCallback</code> instance (useful for debugging/introspection).</p>
 <h2 id="lifetime"><a class="anchor" href="#lifetime" aria-hidden="true">#</a>Lifetime</h2>
@@ -86,6 +114,9 @@ close one whose object is gone. Call <code>close()</code>, or use <code>using</c
 that is not needed for the life of the program.</p>
 <h2 id="methods"><a class="anchor" href="#methods" aria-hidden="true">#</a>Methods</h2>
 <ul>
+<li><code>.ref()</code>, <code>.unref()</code> -- raise or lower the count that keeps the event loop
+alive for a <code>threadsafe</code> callback (it starts at 1) and return the new count.
+<code>0</code>, and no effect, without <code>threadsafe</code> or once closed.</li>
 <li><code>.close()</code> -- frees the <code>ffi_closure</code> (and the stored arg-type arrays), and
 lets the callback go. <code>.ptr</code> must not be called by
 native code afterward. Safe to call more than once.</li>
@@ -162,7 +193,7 @@ lets JS call into native code, <code>JSCallback</code> lets native code call int
 </ul></article>
 <p class="editlink"><a href="https://github.com/rsenn/qjs-ffi/blob/main/doc/js-callback.md">Edit this page on GitHub →</a></p>
 </main>
-<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#constructor">Constructor</a></li><li class="lvl2"><a href="#properties">Properties</a></li><li class="lvl2"><a href="#lifetime">Lifetime</a></li><li class="lvl2"><a href="#methods">Methods</a></li><li class="lvl2"><a href="#types">Types</a></li><li class="lvl2"><a href="#exceptions-thrown-by-fn">Exceptions thrown by fn</a></li><li class="lvl2"><a href="#example-using-a-jscallback-with-qsort">Example: using a JSCallback with qsort()</a></li><li class="lvl2"><a href="#relationship-to-cfunction">Relationship to CFunction</a></li><li class="lvl2"><a href="#see-also">See also</a></li></ul></nav>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#constructor">Constructor</a></li><li class="lvl2"><a href="#threadsafe-callbacks">Threadsafe callbacks</a></li><li class="lvl2"><a href="#properties">Properties</a></li><li class="lvl2"><a href="#lifetime">Lifetime</a></li><li class="lvl2"><a href="#methods">Methods</a></li><li class="lvl2"><a href="#types">Types</a></li><li class="lvl2"><a href="#exceptions-thrown-by-fn">Exceptions thrown by fn</a></li><li class="lvl2"><a href="#example-using-a-jscallback-with-qsort">Example: using a JSCallback with qsort()</a></li><li class="lvl2"><a href="#relationship-to-cfunction">Relationship to CFunction</a></li><li class="lvl2"><a href="#see-also">See also</a></li></ul></nav>
 </div>
 <footer class="sitefoot">
   <p>qjs-ffi — MIT. Built from the repo's own markdown by

@@ -36,7 +36,7 @@
   <button class="themetoggle" type="button" aria-label="Toggle colour scheme">◐</button>
 </header>
 <div class="layout">
-<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html" class="here">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
+<aside class="sidebar"><div class="navgroup"><h3>Start here</h3><ul><li><a href="../getting-started.html">Getting started</a></li><li><a href="ffi.html" class="here">Overview</a></li></ul></div><div class="navgroup"><h3>Reference</h3><ul><li><a href="dlopen.html">Libraries and symbols</a></li><li><a href="types.html">Types and ABI</a></li><li><a href="c-function.html">CFunction</a></li><li><a href="js-callback.html">JSCallback</a></li><li><a href="pointers.html">Pointers and memory</a></li><li><a href="struct.html">Classes as types</a></li><li><a href="cxx.html">CXXFunction</a></li><li><a href="c-compiler.html">C compiler</a></li><li><a href="misc.html">Miscellaneous</a></li></ul></div><div class="navgroup"><h3>Tools</h3><ul><li><a href="gen-bindings.html">Generating bindings</a></li><li><a href="generated-vs-handwritten.html">Generated vs hand-written</a></li></ul></div><div class="navgroup"><h3>More</h3><ul><li><a href="node-ffi.html">node:ffi</a></li><li><a href="legacy.html">Legacy API</a></li><li><a href="internals/cxx-virtual-dispatch.html">Virtual dispatch</a></li></ul></div></aside>
 <main class="doc">
 <article><h1 id="foreign-function-interface"><a class="anchor" href="#foreign-function-interface" aria-hidden="true">#</a>Foreign function interface</h1>
 <p><code>ffi</code> is a QuickJS module that loads shared libraries, calls their C
@@ -58,7 +58,7 @@ name lookup at call time, and 64-bit integers are <code>BigInt</code>.</p>
 <div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-id">dlopen</span>, <span class="t-id">dlsym</span>, <span class="t-id">dlclose</span>, <span class="t-id">dlerror</span>, <span class="t-id">errno</span>,
          <span class="t-id">linkSymbols</span>, <span class="t-type">CFunction</span>, <span class="t-type">JSCallback</span>, <span class="t-id">cc</span>,
          <span class="t-id">ptr</span>, <span class="t-id">toBuffer</span>, <span class="t-id">toArrayBuffer</span>, <span class="t-id">toPointer</span>, <span class="t-id">toString</span>, <span class="t-id">read</span>, <span class="t-id">write</span>, <span class="t-type">CString</span>,
-         <span class="t-type">FFIType</span>, <span class="t-id">suffix</span>, <span class="t-id">pointerSize</span>, <span class="t-type">JSContext</span>, <span class="t-id">debug</span>,
+         <span class="t-type">FFIType</span>, <span class="t-id">suffix</span>, <span class="t-id">pointerSize</span>, <span class="t-type">JSContext</span>, <span class="t-id">debug</span>, <span class="t-id">viewSource</span>,
          <span class="t-type">RTLD_LAZY</span>, <span class="t-type">RTLD_NOW</span>, <span class="t-type">RTLD_GLOBAL</span>, <span class="t-type">RTLD_LOCAL</span>,
          <span class="t-type">RTLD_NODELETE</span>, <span class="t-type">RTLD_NOLOAD</span>, <span class="t-type">RTLD_DEEPBIND</span>,
          <span class="t-type">RTLD_DEFAULT</span>, <span class="t-type">RTLD_NEXT</span> } <span class="t-kw">from</span> <span class="t-str">'ffi'</span>;</code></pre></div>
@@ -158,6 +158,24 @@ array, <code>toArrayBuffer()</code> makes an <code>ArrayBuffer</code> over memor
 
 <span class="t-kw">const</span> <span class="t-id">view</span> <span class="t-op">=</span> <span class="t-kw">new</span> <span class="t-fn">Uint8Array</span>(<span class="t-fn">toArrayBuffer</span>(<span class="t-id">p</span>, <span class="t-num">1</span>, <span class="t-num">2</span>)); <span class="t-cm">// [2, 3], aliasing `bytes`</span></code></pre></div>
 <p>See <a href="pointers.html">Pointers and memory</a>.</p>
+<h2 id="viewsource"><a class="anchor" href="#viewsource" aria-hidden="true">#</a>viewSource</h2>
+<p>The C declarations that a symbols object stands for. Nothing is looked up, and
+<code>ptr</code> is ignored.</p>
+<div class="codeblock" data-lang="js"><pre><code class="language-js"><span class="t-kw">import</span> { <span class="t-id">viewSource</span> } <span class="t-kw">from</span> <span class="t-str">'ffi'</span>;
+
+<span class="t-fn">viewSource</span>({ <span class="t-id">add</span><span class="t-op">:</span> { <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-str">'i32'</span>, <span class="t-str">'i32'</span>], <span class="t-id">returns</span><span class="t-op">:</span> <span class="t-str">'i32'</span> } });
+<span class="t-cm">// ['int32_t add(int32_t a0, int32_t a1);']</span>
+
+<span class="t-fn">viewSource</span>({ <span class="t-id">args</span><span class="t-op">:</span> [<span class="t-str">'pointer'</span>, <span class="t-str">'f64'</span>], <span class="t-id">returns</span><span class="t-op">:</span> <span class="t-str">'void'</span> }, <span class="t-atom">true</span>);
+<span class="t-cm">// 'void (*)(void *a0, double a1)'</span></code></pre></div>
+<ul>
+<li>One string per key, in order; with a second argument of <code>true</code>, the argument
+is one spec and the result one pointer type.</li>
+<li>A variable reads <code>extern int64_t n;</code>, a constant <code>#define K 4096</code>, an enum
+<code>enum E { A = 0, B = 4 };</code>.</li>
+<li>A struct by value is spelled out, members named <code>m0</code>, <code>m1</code>, ...</li>
+<li>A non-object, or a type that a call would refuse, is a <code>TypeError</code>.</li>
+</ul>
 <h2 id="compiling-c"><a class="anchor" href="#compiling-c" aria-hidden="true">#</a>Compiling C</h2>
 <p><code>cc()</code> compiles C source in memory with TinyCC and returns its functions, with
 the same signatures:</p>
@@ -194,14 +212,7 @@ builds compile but are untested.</li>
 <li><code>qjsm</code>, not <code>qjs</code>, runs the scripts and tests of this project.</li>
 </ul>
 <h2 id="differences-from-bunffi"><a class="anchor" href="#differences-from-bunffi" aria-hidden="true">#</a>Differences from bun:ffi</h2>
-<p>This module follows bun:ffi but is not a drop-in replacement yet. The open
-items are tracked in <a href="https://github.com/rsenn/qjs-ffi/blob/main/TODO.md#1-bunffi-differences-still-open" target="_blank" rel="noopener">TODO.md</a>:</p>
-<p>Not implemented:</p>
-<ul>
-<li><code>JSCallback</code>'s <code>threadsafe</code> option works as a property only: it reads back as
-<code>true</code>, and the callback still runs on the JS thread alone. <code>viewSource</code> is
-missing.</li>
-</ul>
+<p>This module follows bun:ffi; the places where it differs are below.</p>
 <p>Extensions, which bun does not have (none of them changes what a bun:ffi
 script does):</p>
 <ul>
@@ -217,16 +228,23 @@ types)<code>, </code>cc({ ..., types })`);</li>
 </ul>
 <p>Different on purpose or for now:</p>
 <ul>
-<li><code>toBuffer()</code> returns an <code>ArrayBuffer</code> (QuickJS has no <code>Buffer</code>).</li>
-<li><code>read.ptr</code> and every pointer result are exact (a <code>bigint</code> above 2^53 - 1);
-bun's <code>read.ptr</code> rounds to a <code>number</code>.</li>
-<li>A closed <code>JSCallback</code> passed as a pointer is a <code>TypeError</code>; bun passes a stale
+<li><p><code>dlopen()</code> takes a path string or a <code>file:</code> <code>URL</code>; a <code>BunFile</code> is
+converted to its string and not found.</p></li>
+<li><p><a href="#viewsource"><code>viewSource()</code></a> returns C declarations; bun returns the C code
+of the wrappers it generates, and there is none here.</p></li>
+<li><p>An open <a href="js-callback.html#threadsafe-callbacks"><code>threadsafe</code> callback</a> keeps
+the process alive until <code>close()</code> or <code>unref()</code>; bun's does not. A call made on the JS
+thread runs at once.</p></li>
+<li><p><code>toBuffer()</code> returns an <code>ArrayBuffer</code> (QuickJS has no <code>Buffer</code>).</p></li>
+<li><p><code>read.ptr</code> and every pointer result are exact (a <code>bigint</code> above 2^53 - 1);
+bun's <code>read.ptr</code> rounds to a <code>number</code>.</p></li>
+<li><p>A closed <code>JSCallback</code> passed as a pointer is a <code>TypeError</code>; bun passes a stale
 pointer. An out-of-range <code>bigint</code>
-pointer wraps modulo 2^64, as in bun.</li>
+pointer wraps modulo 2^64, as in bun.</p></li>
 </ul></article>
 <p class="editlink"><a href="https://github.com/rsenn/qjs-ffi/blob/main/doc/ffi.md">Edit this page on GitHub →</a></p>
 </main>
-<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#contents">Contents</a></li><li class="lvl2"><a href="#usage">Usage</a></li><li class="lvl2"><a href="#types">Types</a></li><li class="lvl2"><a href="#function-pointers">Function pointers</a></li><li class="lvl2"><a href="#callbacks">Callbacks</a></li><li class="lvl2"><a href="#strings">Strings</a></li><li class="lvl2"><a href="#pointers">Pointers</a></li><li class="lvl2"><a href="#compiling-c">Compiling C</a></li><li class="lvl2"><a href="#memory-management">Memory management</a></li><li class="lvl2"><a href="#notes">Notes</a></li><li class="lvl2"><a href="#differences-from-bunffi">Differences from bun:ffi</a></li></ul></nav>
+<nav class="toc"><h3>On this page</h3><ul><li class="lvl2"><a href="#contents">Contents</a></li><li class="lvl2"><a href="#usage">Usage</a></li><li class="lvl2"><a href="#types">Types</a></li><li class="lvl2"><a href="#function-pointers">Function pointers</a></li><li class="lvl2"><a href="#callbacks">Callbacks</a></li><li class="lvl2"><a href="#strings">Strings</a></li><li class="lvl2"><a href="#pointers">Pointers</a></li><li class="lvl2"><a href="#viewsource">viewSource</a></li><li class="lvl2"><a href="#compiling-c">Compiling C</a></li><li class="lvl2"><a href="#memory-management">Memory management</a></li><li class="lvl2"><a href="#notes">Notes</a></li><li class="lvl2"><a href="#differences-from-bunffi">Differences from bun:ffi</a></li></ul></nav>
 </div>
 <footer class="sitefoot">
   <p>qjs-ffi — MIT. Built from the repo's own markdown by
