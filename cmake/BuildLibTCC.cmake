@@ -94,6 +94,23 @@ macro(build_libtcc TARGET)
     set(_TCC_HOST_STEP COMMAND make -C "${${TARGET}_BINARY_DIR}" c2str.exe "CC=${LIBTCC_HOST_CC}")
   endif()
 
+  set(_TCC_DIRS)
+  set(_TCC_INCLUDE_DIR "${${TARGET}_INSTALL_DIR}/include")
+
+  if(WIN32)
+    # tcc's windows layout differs; its install puts libtcc.h next to libtcc.a
+    set(_TCC_DIRS "--libdir=${${TARGET}_INSTALL_DIR}/lib" "--tccdir=${${TARGET}_INSTALL_DIR}/lib/tcc")
+    set(_TCC_INCLUDE_DIR "${${TARGET}_INSTALL_DIR}/lib")
+  endif()
+
+  if(MINGW)
+    # gas rejects the elf `.type` and `.size` of atomic.S in a PE object; make
+    # takes this copy from the build directory before the source one
+    file(READ "${LIBTCC_SOURCE_DIR}/lib/atomic.S" _atomic)
+    string(REGEX REPLACE "\n[ \t]*\\.(type|size)[ \t][^\n]*" "" _atomic "${_atomic}")
+    file(WRITE "${${TARGET}_BINARY_DIR}/lib/atomic.S" "${_atomic}")
+  endif()
+
   ExternalProject_Add(
     "${TARGET}"
     SOURCE_DIR "${LIBTCC_SOURCE_DIR}"
@@ -101,7 +118,7 @@ macro(build_libtcc TARGET)
     DOWNLOAD_COMMAND ""
     CONFIGURE_COMMAND
       "${LIBTCC_SOURCE_DIR}/configure" "--prefix=${${TARGET}_INSTALL_DIR}"
-      "--cc=${_TCC_CC}" ${_TCC_CROSS_CONFIGURE} "--extra-cflags=${${TARGET}_C_FLAGS}"
+      "--cc=${_TCC_CC}" ${_TCC_CROSS_CONFIGURE} ${_TCC_DIRS} "--extra-cflags=${${TARGET}_C_FLAGS}"
       --config-bcheck=no --config-backtrace=no --enable-static
     BUILD_COMMAND "${CMAKE_COMMAND}" -E true ${_TCC_HOST_STEP}
     COMMAND make -C "${${TARGET}_BINARY_DIR}" libtcc.a libtcc1.a ${_LIBTCC1_FLAGS} ${_TCC_CROSS_MAKE}
@@ -111,6 +128,6 @@ macro(build_libtcc TARGET)
     USES_TERMINAL_BUILD ON)
 
   set(${TARGET}_LIBRARY "${${TARGET}_INSTALL_DIR}/lib/libtcc.a")
-  set(${TARGET}_INCLUDE_DIR "${${TARGET}_INSTALL_DIR}/include")
+  set(${TARGET}_INCLUDE_DIR "${_TCC_INCLUDE_DIR}")
   set(${TARGET}_LIB_DIR "${${TARGET}_INSTALL_DIR}/lib/tcc")
 endmacro(build_libtcc)
