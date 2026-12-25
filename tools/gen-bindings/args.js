@@ -1,13 +1,15 @@
-/* How this script is invoked, for use in the usage banner and the
- * generated file's "regenerate with:" comment. Installed (via
- * CMakeLists.txt) as bin/qjs-ffi-genbindings with this shebang, so
- * process.argv[1] is that binary's path when run that way, or a relative
- * "tools/gen-bindings.js"-style path under `qjsm`.
- */
+/* how this script is invoked, for the usage banner and the generated file's
+ * "regenerate with:" comment: `qjs-ffi-genbindings` for the installed
+ * wrapper, else `qjsm tools/gen-bindings.js`, relative to the current
+ * directory, or the file name alone; an absolute path is never written. */
 export function invocationName() {
   const s = process.argv[1] || "gen-bindings.js";
   const base = s.replace(/.*\//, "");
-  return base.endsWith(".js") ? "qjsm " + s : base;
+  const cwd = process.cwd() + "/";
+
+  if(!base.endsWith(".js")) return base;
+
+  return "qjsm " + (s.startsWith(cwd) ? s.slice(cwd.length) : s.startsWith("/") ? base : s);
 }
 
 /* every option, once: the parser and the help text are made from this.

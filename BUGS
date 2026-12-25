@@ -1,5 +1,0 @@
-- gen-bindings-banner-absolute-path (tools/gen-bindings/args.js invocationName):
-  run through qjsm, the "regenerate with" banner of the output holds the
-  absolute path of gen-bindings.js, a home directory in a committed file.
-
-    qjsm tools/gen-bindings.js --library=libz.so.1 /usr/include/zlib.h
