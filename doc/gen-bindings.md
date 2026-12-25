@@ -1005,13 +1005,12 @@ import specs from './geom.specs.js';
 const lib = dlopen(specs.library, specs.symbols);
 ```
 
-The file is `{ library, symbols, constants, types, omitted }`:
+The file is `{ library, symbols, types, omitted }`:
 
 | Key | Holds |
 | --- | --- |
 | `library` | the `--library` path, else `null` |
-| `symbols` | `{ name: spec }`: `{ args, returns }` for a function, `{ type, readonly? }` for a variable |
-| `constants` | the values of constants that have no symbol (`static const int N = 5`), to be JS constants |
+| `symbols` | `{ name: spec }`: `{ args, returns }` for a function, `{ type, readonly? }` for a variable, `{ value }` for a constant that has no symbol (`static const int N = 5`, a `#define`), `{ enum, type }` for an enum with a tag |
 | `types` | the names of the structs and unions that have a size, and of their typedefs: pass the classes of those names as `dlopen(specs.library, specs.symbols, { pt, point_t })` and a `"struct pt *"` or `"point_t *"` in `symbols` is a pointer typed by the class of that name ([naming a class](struct.md#naming-a-class-types)) |
 | `omitted` | `{ name, reason }` for everything that has no spec |
 
@@ -1023,7 +1022,7 @@ From the IR entry to the spec:
 | `"struct vec3"` | the member types from `byValue`: `["f32", "f32", "f32"]` |
 | `type: "int[3][2]"` | nested [array types](types.md#array-types): `{ array: { array: "i32", length: 2 }, length: 3 }` |
 | `const: true` | `readonly: true` |
-| `value` on a constant | not a symbol: goes to `constants` |
+| `value` on a constant | `{ value }` |
 
 Left out, with the reason in `omitted`:
 
