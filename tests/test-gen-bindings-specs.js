@@ -102,6 +102,16 @@ await tests({
     assert(byvalue.omitted.some(o => o.name === 'pk_make'), 'pk_make is listed');
   },
 
+  'types lists each sized struct under its tag and its typedef names'() {
+    const header = tmp + 'test-gen-bindings-specs.types.h';
+    const f = std.open(header, 'w');
+
+    f.puts('typedef struct pt { int x; } point_t, *point_p;\ntypedef struct { int y; } anon_t;\nstruct opaque;\n');
+    f.close();
+
+    eq('anon_t,point_t,pt', gen('types', 'libvars.so', header).types.sort().join());
+  },
+
   'a struct that is not laid out is omitted, never left as an unknown type'() {
     const ir = { skipped: [], methods: [{ name: 'f', kind: 'function', args: ['p: struct nope'], returns: 'void' }], fields: [], byValue: {} };
     const specs = irToSpecs(ir);

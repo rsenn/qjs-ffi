@@ -72,9 +72,9 @@ function enumType(values) {
  * readonly? } for a variable, { value } for a constant that has no symbol
  * (`static const int N = 5`, a #define) and { enum, type } for an enum with
  * a tag; the constants of an anonymous enum are { value } each.
- * `types` names the structs and unions that have a size: a "struct pt *" in
- * the specs is a pointer typed by the class `pt` when dlopen() is given
- * `{ pt }` as its third argument (see doc/struct.md).
+ * `types` names the structs and unions that have a size, and their typedefs:
+ * a "struct pt *" or "point_t *" is a pointer typed by the class `pt` or
+ * `point_t` when dlopen() is given it in its third argument.
  * `omitted` lists what has no spec, with the reason: the IR's `skipped`,
  * C++ functions and classes, and anything whose type has no spec form. */
 export function irToSpecs(ir, options = {}) {
@@ -125,7 +125,9 @@ export function irToSpecs(ir, options = {}) {
 
   for(const c of ir.classes || []) omitted.push({ name: c.name, reason: 'a C++ class' });
 
-  const types = (ir.structs || []).filter(s => s.size != null).map(s => s.name);
+  // a class is looked up by the spelling in a "T *", so typedef names count
+  const sized = (ir.structs || []).filter(s => s.size != null);
+  const types = [...new Set(sized.flatMap(s => [s.name, ...(s.typedefs || [])]))];
 
   return { library: options.library || null, symbols, types, omitted };
 }

@@ -11,9 +11,6 @@ tests; this file lists only open work, most likely to matter first.
    then `Point **` and arrays of pointers are untyped pointers, and the
    generator's pointer-array members read as a proxy of `Point.at(p)`/`null`.
    A `(array, n)` helper in the generator is the other idea, not started.
-2. [ ] `--emit-specs` writes `"struct pt *"` and no constructor (JSON holds none):
-   the call site passes the classes (`dlopen(path, symbols, { Point })`). A
-   `--class-names` list in its output would say which names to pass.
 3. `--class-types` stays opt-in: measured on zlib.h and freetype.h it is ~1%
    smaller and ~5% slower per call than `"T *"`. Make it the default only if
    it gets at least as fast.
