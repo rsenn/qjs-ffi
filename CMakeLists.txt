@@ -255,3 +255,4 @@ include(CTest)
 #endforeach()
 
 add_test(NAME "tests/run-all.sh" WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" COMMAND sh "tests/run-all.sh")
+set_tests_properties("tests/run-all.sh" PROPERTIES ENVIRONMENT "BUILD=${CMAKE_CURRENT_BINARY_DIR}")

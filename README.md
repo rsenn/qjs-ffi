@@ -142,7 +142,8 @@ libraries (cairo, freetype, SDL2, zlib, portmidi).
 tests/run-all.sh
 ```
 
-runs every suite in tests/ with `qjsm`. Scripts in this project are run with
+runs every suite in tests/ with `qjsm` against the `ffi.so` in
+`build/<cc -dumpmachine>`, or in `$BUILD`. Scripts in this project are run with
 `qjsm`, not `qjs`: `qjs` lacks `process` and other globals, and swallows
 uncaught errors in module mode.
 

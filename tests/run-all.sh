@@ -3,11 +3,29 @@
 # tinytest.js doesn't set a process exit code on failure, so this greps its
 # own summary line instead.
 #
+# the suites import the ffi.so of the build directory, $BUILD or
+# build/<cc -dumpmachine>, unless QUICKJS_MODULE_PATH is already set.
+#
 # Usage: tests/run-all.sh [qjsm-binary]
 
 set -u
 QJSM="${1:-qjsm}"
 DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+
+if [ -z "${QUICKJS_MODULE_PATH:-}" ]; then
+  build="${BUILD:-$DIR/../build/$(cc -dumpmachine)}"
+
+  if [ ! -f "$build/ffi.so" ]; then
+    echo "run-all.sh: no ffi.so in $build, set BUILD to the build directory" >&2
+    exit 1
+  fi
+
+  # absolute, since a suite may start qjsm in another directory; the
+  # system path keeps the other modules (qjs-modules) found
+  sys="/usr/local/lib/$(cc -dumpmachine)/quickjs;/usr/local/lib/quickjs"
+  QUICKJS_MODULE_PATH="$(CDPATH= cd -- "$build" && pwd);$sys"
+  export QUICKJS_MODULE_PATH
+fi
 
 total_failed=0
 suites_failed=0
