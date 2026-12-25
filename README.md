@@ -20,8 +20,9 @@ symbol table returns directly callable functions, and there is no name lookup at
 call time. The older `define()`/`call()` interface is available as the module
 `ffi/legacy`, see [Legacy API](doc/legacy.md).
 
-Linux x86_64 is the main target. mingw64 cross builds compile but have not been
-tested. libffi and libdl are required.
+Linux x86_64 is the main target. mingw cross builds compile, with and without
+`ENABLE_TCC`, but the module has not been tested on Windows. libffi and libdl
+are required.
 
 ## How to use it
 
@@ -134,7 +135,8 @@ Good places to start:
 *   [C compiler](doc/c-compiler.md): `cc()`
 
 See tests/ for small runnable examples and examples/ for bindings to real
-libraries (cairo, freetype, SDL2, zlib, portmidi).
+libraries (cairo, freetype, SDL2, zlib, portmidi). `lib/bindings/` has generated
+bindings for cairo, freetype, GLFW, SDL2, libarchive, libcurl, libusb and zlib.
 
 ## Tests
 

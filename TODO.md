@@ -3,6 +3,13 @@
 What is left. Everything done is in the docs ([`doc/`](doc/README.md)) and the
 tests; this file lists only open work, most likely to matter first.
 
+## Not yet tested
+
+1. [ ] `ffi.dll` has never been loaded on Windows or Wine: the installed
+   Windows `qjs` builds cannot load native modules. `cc()` there is tested only
+   as far as its runtime-directory lookup and `libtcc` itself.
+2. [ ] `cc()` from `quickjs-ffi.a` linked into an executable.
+
 ## 1. Classes as types (`doc/struct.md`)
 
 1. [ ] **Array types in specs** (`"Point []"`, `"Point *[]"`, `"Point [3]"`):

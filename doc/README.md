@@ -67,5 +67,6 @@ doc/
   legacy.md                   define / call (legacy.js)
   internals/                  design notes
 examples/                     bindings to real libraries
+lib/                          JavaScript modules: bindings/, ffi/, node/, posix/
 tests/                        runnable examples, one suite per feature
 ```
