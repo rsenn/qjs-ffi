@@ -66,3 +66,12 @@ Found by [`doc/generated-vs-handwritten.md`](doc/generated-vs-handwritten.md)
 4. [ ] **Wrappers for `--target=bun|deno|node`**: `--handle`, `--out` and `--owned-return`
    are qjs-only (cells are ArrayBuffers read with DataView, strings come from `__cstr`).
    `--handle` and a C++ destructor are not available for C++ functions and methods.
+
+## 6. cc() in an installed or cross-built module (`doc/c-compiler.md`)
+
+1. [ ] **TinyCC's runtime directory is a build-tree path**: `ENABLE_TCC` compiles
+   `CONFIG_TCC_LIB_DIR` (`libtcc1.a`, `include/`, and on Windows the `.def` files)
+   into the module as a path in the build directory, and no install rule copies
+   those files. `cc()` stops working once the build tree is gone, or on another
+   machine. Install them (under `share/qjs-ffi`), compile in the installed path,
+   and on Windows find it relative to the loaded `ffi.dll`.
