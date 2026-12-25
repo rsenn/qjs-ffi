@@ -17,8 +17,6 @@ tests; this file lists only open work, most likely to matter first.
 3. `--class-types` stays opt-in: measured on zlib.h and freetype.h it is ~1%
    smaller and ~5% slower per call than `"T *"`. Make it the default only if
    it gets at least as fast.
-4. [ ] `lib/bindings/*.js` are not regenerated with the current generator.
-5. [ ] No example in `examples/` uses the generated classes yet; switch one.
 7. [ ] Demangling C++ symbols (to name methods from `_ZN3Dog5speakEv`): `gen-bindings`
    could run `c++filt` at generation time, or a `demangle()` export could
    `dlsym(RTLD_DEFAULT, "__cxa_demangle")`. Not planned.
@@ -45,7 +43,6 @@ tests; this file lists only open work, most likely to matter first.
 1. [ ] **Struct fields** (not started): a field `{ type: 'u32', enum: symbols.Color }`
    reads the number and writes a number or a name (generated classes);
    `toJSON` and inspect show the name via the reverse map.
-3. [ ] A name written for an enum parameter (`f('RED')`): not supported.
 
 ## 4. gen-bindings for other runtimes
 

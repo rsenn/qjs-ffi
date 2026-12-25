@@ -144,8 +144,7 @@ obsolete a hand-written one.
     module. The hand-written modules encode the answers.
 9.  **Header and library must agree, and the bindings must be regenerated** per
     library version; there is no stable JS API of the module itself, it changes
-    with the C header (`lib/bindings/*.js` in this project are already out of date,
-    `TODO.md` §1.4).
+    with the C header.
 10. **Size and noise.** One module exposes the whole header: 790 exports for sqlite,
     a 1.1 MB file for libwebsockets, 354 KB for Dear ImGui. Most of it is never used.
 

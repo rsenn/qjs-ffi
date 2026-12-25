@@ -1,10 +1,10 @@
 import * as zlib from '../lib/bindings/zlib.js';
-import { z_stream, deflateInit } from '../lib/bindings/zlib-extras.js';
+import { deflateInit } from '../lib/bindings/zlib-extras.js';
 import * as os from 'os';
 import { open, out } from 'std';
 
 function main(...args) {
-  let strm = new z_stream();
+  let strm = new zlib.z_stream();
   let ok = deflateInit(strm);
 
   console.log('zlib.deflateInit', strm, ok);

@@ -7,3 +7,9 @@
   gas rejects the elf directives in tinycc's lib/atomic.S (atomic.o, "junk at end of line").
 
     cmake -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DENABLE_TCC=ON
+
+- specs-doc-lists-constants (doc/gen-bindings.md:1008): the doc says the
+  --emit-specs file has a constants member, but specs.js writes library,
+  symbols, types and omitted only; constants are symbols with a value member.
+
+    qjs-ffi-genbindings --emit-specs --json header.h

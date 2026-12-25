@@ -1041,9 +1041,9 @@ Enums, typedefs and structs are not part of the specs.
 *   Run the module with `qjsm`, with `ffi` on `QUICKJS_MODULE_PATH`, and import
     it: `import * as cairo from './lib/bindings/cairo.js'`.
 *   Ready-made bindings are in `lib/bindings/` (cairo, SDL2, freetype, libcurl, libusb,
-    libarchive, zlib); `examples/` and `tests/test-cairo.js` use them. They are
-    output of an earlier version of the generator, so regenerate them with a
-    current `ffi` module before depending on newer features.
+    libarchive, zlib); `examples/` and `tests/test-cairo.js` use them. Each
+    file's banner has the command that regenerates it. `zlib-extras.js`
+    re-exports `zlib.js` and adds zlib's macros (`deflateInit()`, ...).
 *   Installed, the tools live in `share/qjs-ffi/tools` and `bin/` has
     `qjs-ffi-genbindings` and `qjs-ffi-genstructs` wrappers: `qjsm` resolves a
     script's imports against the path it is run as, not a symlink's target.
