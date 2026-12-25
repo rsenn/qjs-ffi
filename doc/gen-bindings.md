@@ -1012,7 +1012,7 @@ The file is `{ library, symbols, constants, types, omitted }`:
 | `library` | the `--library` path, else `null` |
 | `symbols` | `{ name: spec }`: `{ args, returns }` for a function, `{ type, readonly? }` for a variable |
 | `constants` | the values of constants that have no symbol (`static const int N = 5`), to be JS constants |
-| `types` | the names of the structs and unions that have a size: pass the classes of those names as `dlopen(specs.library, specs.symbols, { pt })` and a `"struct pt *"` in `symbols` is a pointer typed by the class `pt` ([naming a class](struct.md#naming-a-class-types)) |
+| `types` | the names of the structs and unions that have a size, and of their typedefs: pass the classes of those names as `dlopen(specs.library, specs.symbols, { pt, point_t })` and a `"struct pt *"` or `"point_t *"` in `symbols` is a pointer typed by the class of that name ([naming a class](struct.md#naming-a-class-types)) |
 | `omitted` | `{ name, reason }` for everything that has no spec |
 
 From the IR entry to the spec:
@@ -1040,7 +1040,7 @@ Enums, typedefs and structs are not part of the specs.
 
 *   Run the module with `qjsm`, with `ffi` on `QUICKJS_MODULE_PATH`, and import
     it: `import * as cairo from './lib/bindings/cairo.js'`.
-*   Ready-made bindings are in `lib/bindings/` (cairo, SDL2, freetype, libcurl, libusb,
+*   Ready-made bindings are in `lib/bindings/` (cairo, SDL2, freetype, glfw, libcurl, libusb,
     libarchive, zlib); `examples/` and `tests/test-cairo.js` use them. Each
     file's banner has the command that regenerates it. `zlib-extras.js`
     re-exports `zlib.js` and adds zlib's macros (`deflateInit()`, ...).
