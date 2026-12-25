@@ -81,7 +81,7 @@ const normalize = t =>
  * the typedefs of the IR. */
 export function scalarOf(ffi, type, typedefs, depth = 0) {
   if(ffi in SIZES) return ffi;
-  if(ffi === "cstring" || ffi === "function" || ffi === "ptr") return "pointer";
+  if(ffi === "cstring" || ffi === "function" || ffi === "ptr" || /\*$/.test(ffi || "")) return "pointer";
 
   const t = normalize(type || "");
 
