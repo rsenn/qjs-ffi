@@ -217,6 +217,24 @@ if(NOT CMAKE_INSTALL_BINDIR)
   set(CMAKE_INSTALL_BINDIR bin)
 endif(NOT CMAKE_INSTALL_BINDIR)
 
+# cc() reads tcc's runtime files at run time, from ffi-tcc/ next to the module
+if(ENABLE_TCC)
+  get_filename_component(_tcc_install_dir "${QUICKJS_C_MODULE_DIR}/ffi-tcc" ABSOLUTE BASE_DIR "${CMAKE_INSTALL_PREFIX}")
+
+  foreach(_t qjs-ffi qjs-ffi-static)
+    if(TARGET ${_t})
+      target_compile_definitions(${_t} PRIVATE "CONFIG_TCC_INSTALL_DIR=\"${_tcc_install_dir}\"")
+    endif(TARGET ${_t})
+  endforeach(_t)
+
+  install(
+    DIRECTORY "${libtcc-shared_LIB_DIR}/"
+    DESTINATION "${QUICKJS_C_MODULE_DIR}/ffi-tcc"
+    PATTERN examples EXCLUDE
+    PATTERN doc EXCLUDE
+    PATTERN "*.exe" EXCLUDE)
+endif(ENABLE_TCC)
+
 # lib/ffi/legacy.js (define()/call() on top of CFunction) sits in the build directory too,
 # so that one QUICKJS_MODULE_PATH finds it.
 configure_file(lib/ffi/legacy.js "${CMAKE_CURRENT_BINARY_DIR}/ffi/legacy.js" COPYONLY)

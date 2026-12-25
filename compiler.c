@@ -1,3 +1,7 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE /* dladdr() */
+#endif
+
 #include "compiler.h"
 
 #ifdef CONFIG_TCC
@@ -5,7 +9,16 @@
 #include <cutils.h>
 #include <libtcc.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <io.h>
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#include <unistd.h>
+#endif
 
 #include "c-function.h"
 #include "js-helpers.h"
@@ -23,6 +36,65 @@ cc_error_func(void* opaque, const char* msg) {
 
   if(n > 0)
     e->len = MIN((size_t)n + e->len, sizeof(e->text) - 1);
+}
+
+/* stores the path of the file this code was loaded from, the module or the
+ * executable it is linked into, in `buf`; 0 if it is unknown. */
+static int
+cc_module_path(char* buf, size_t size) {
+#ifdef _WIN32
+  HMODULE module;
+  DWORD n;
+
+  if(!GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR)&cc_module_path, &module))
+    return 0;
+
+  n = GetModuleFileNameA(module, buf, size);
+  return n > 0 && n < size;
+#else
+  Dl_info info;
+  char* path;
+  int ok;
+
+  if(!dladdr((void*)&cc_module_path, &info) || !info.dli_fname || !(path = realpath(info.dli_fname, NULL)))
+    return 0;
+
+  if((ok = strlen(path) < size))
+    strcpy(buf, path);
+
+  free(path);
+  return ok;
+#endif
+}
+
+/* the directory of TinyCC's runtime files (libtcc1.a, include/): the first of
+ * these that has include/stddef.h, else the last one.
+ *
+ *   ffi-tcc/ next to the module   where `cmake --install` puts them
+ *   CONFIG_TCC_LIB_DIR            the build tree
+ *   CONFIG_TCC_INSTALL_DIR        for a statically linked executable
+ */
+static const char*
+cc_runtime_dir(char* buf, size_t size) {
+  static const char probe[] = "ffi-tcc/include/stddef.h";
+
+  if(cc_module_path(buf, size)) {
+    char* p = buf + strlen(buf);
+
+    while(p > buf && p[-1] != '/' && p[-1] != '\\')
+      p--;
+
+    if(p > buf && (size_t)(p - buf) + sizeof(probe) <= size) {
+      strcpy(p, probe);
+
+      if(!access(buf, 0)) {
+        p[sizeof("ffi-tcc") - 1] = '\0';
+        return buf;
+      }
+    }
+  }
+
+  return !access(CONFIG_TCC_LIB_DIR "/include/stddef.h", 0) ? CONFIG_TCC_LIB_DIR : CONFIG_TCC_INSTALL_DIR;
 }
 
 static void
@@ -205,9 +277,9 @@ js_compiler_cc(JSContext* ctx, JSValueConst this_val, int argc, JSValueConst arg
   }
 
   tcc_set_error_func(s, &errors, cc_error_func);
-#ifdef CONFIG_TCC_LIB_DIR
-  tcc_set_lib_path(s, CONFIG_TCC_LIB_DIR);
-#endif
+  char runtime_dir[4096];
+
+  tcc_set_lib_path(s, cc_runtime_dir(runtime_dir, sizeof(runtime_dir)));
   tcc_set_output_type(s, TCC_OUTPUT_MEMORY);
 
   if(cc_each_string(ctx, options, "flags", s, tcc_set_options) || cc_each_string(ctx, options, "include", s, tcc_add_include_path) || cc_define_all(ctx, options, s) ||

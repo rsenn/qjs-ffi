@@ -240,9 +240,14 @@ revision of [upstream TinyCC](https://github.com/TinyCC/tinycc) into
 `BUILD_STATIC` is on).
 
 TinyCC's own runtime files (its `libtcc1.a` and headers such as `stddef.h` and
-`stdarg.h`) are looked up in the build tree's `libtcc-*/install/lib/tcc`; that
-path is compiled into the module, so a built module should be used from where
-it was built.
+`stdarg.h`) are looked up at run time, in the first of these that exists:
+
+1. `ffi-tcc/` in the directory of the `ffi` module, where `cmake --install`
+   copies them; copy it along when you copy the module to another machine.
+2. The build tree's `libtcc-*/install/lib/tcc`, for a module used where it was
+   built.
+3. The install directory compiled into the module, for `quickjs-ffi.a`
+   linked into an executable.
 
 ## See also
 
